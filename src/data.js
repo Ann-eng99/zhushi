@@ -180,6 +180,12 @@ export const PREY = {
 //         因为它是「有前摇、可躲」的那一下，必须够疼才有意义
 // value = 反杀收益。刻意压到 12/14（约 3-4 只虫子）：
 //         旧值 22 让「打天敌」比「吃虫子」更划算，最优解退化成了打架
+// 可吃性只看体型半径：视觉上比蜘蛛小就能咬。
+// 旧规则按 def.size（1/2/3 档）卡，导致「蝇」看着比蜘蛛小却吃不了——
+// 现在用半径和蜘蛛体型算一个连续的「口器够不够得着」。
+export function canEat(def, spiderSize) {
+  return (def && def.r ? def.r : 6) <= 5 + (spiderSize || 1) * 2.6;
+}
 export const PREDATORS = {
   mantis: { id: 'mantis', name: '螳螂', hp: 52, dmg: 8, pounce: 16, sight: 240, speed: 100, value: 12, flying: false, r: 18, color: '#78c47a' },
   bat: { id: 'bat', name: '蝙蝠', hp: 34, dmg: 8, pounce: 14, sight: 320, speed: 126, value: 14, flying: true, r: 13, color: '#8f8fb0' }

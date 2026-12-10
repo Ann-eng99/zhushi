@@ -1,5 +1,5 @@
 ﻿// 《蛛噬 3D》模拟：地形高度场 + 可攀爬面（花茎 / 竖直墙面）
-import { FORMS, PREY, PREDATORS, THREAT, MUTATIONS, ENV_MODS, RARITY_WEIGHT, FORM_BUFFS } from './data.js';
+import { FORMS, PREY, PREDATORS, THREAT, MUTATIONS, ENV_MODS, RARITY_WEIGHT, FORM_BUFFS, canEat } from './data.js';
 import { SCENE } from './terrains3d.js';
 
 export const W = SCENE.width;
@@ -386,7 +386,7 @@ function edgePos(rand) {
 
 export function spawnPrey(state, n = 1, onlyEdible = false, nearCenter = false) {
   const { rand, scene, stats } = state;
-  const edibleList = scene.prey.filter((id) => PREY[id].size <= (stats?.size ?? 1));
+  const edibleList = scene.prey.filter((id) => canEat(PREY[id], stats?.size ?? 1));
   for (let i = 0; i < n; i++) {
     let id;
     if (onlyEdible && edibleList.length) id = edibleList[Math.floor(rand() * edibleList.length)];
@@ -421,7 +421,7 @@ export function spawnPrey(state, n = 1, onlyEdible = false, nearCenter = false) 
       hp: def.hp,
       stuck: false,
       web: null,
-      edible: def.size <= (stats?.size ?? 1),
+      edible: canEat(def, stats?.size ?? 1),
       wanderT: rand() * 2,
       wob: rand() * 6.28
     });
@@ -1147,7 +1147,7 @@ export function update(state, dt, input) {
 
   if (state.lastSize !== st.size) {
     state.lastSize = st.size;
-    for (const p of state.prey) p.edible = p.def.size <= st.size;
+    for (const p of state.prey) p.edible = canEat(p.def, st.size);
   }
 
   // 猎物

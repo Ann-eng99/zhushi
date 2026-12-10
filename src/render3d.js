@@ -1,4 +1,4 @@
-﻿// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
+// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { FBXLoader } from '../vendor/addons/FBXLoader.js';
@@ -1290,7 +1290,7 @@ export function createRenderer3D(canvas) {
       const b0 = new THREE.Box3().setFromObject(root);
       const sz0 = new THREE.Vector3();
       b0.getSize(sz0);
-      const k = size / Math.max(0.0001, Math.max(sz0.x, sz0.y, sz0.z));
+      const k = size / (insectBaseSize[INSECT_MODEL[p.type]] || Math.max(0.0001, Math.max(sz0.x, sz0.y, sz0.z)));
       root.scale.setScalar(k);
       const b1 = new THREE.Box3().setFromObject(root);
       const c1 = new THREE.Vector3();
@@ -2470,7 +2470,16 @@ export function createRenderer3D(canvas) {
     const plantAsset = await getGltf('plants', 'proc');
     const insectNames = Object.values(INSECT_MODEL);
     const insectLoaded = await Promise.all(insectNames.map((n) => getGltf(n, 'insects2/insects')));
-    insectNames.forEach((n, i) => { if (insectLoaded[i]) { insectGltf[n] = insectLoaded[i]; insectModels[n] = insectLoaded[i].scene; } });
+    insectNames.forEach((n, i) => {
+      if (!insectLoaded[i]) return;
+      insectGltf[n] = insectLoaded[i];
+      insectModels[n] = insectLoaded[i].scene;
+      // 统一尺寸基准：用绑定姿势量一次，所有个体共用，避免「站着的和走着的看起来不一样大」
+      const bb = new THREE.Box3().setFromObject(insectLoaded[i].scene);
+      const sz = new THREE.Vector3();
+      bb.getSize(sz);
+      insectBaseSize[n] = Math.max(0.0001, Math.max(sz.x, sz.y, sz.z));
+    });
     for (const g of world.userData.prey || []) g.userData.type = null;
     if (current !== state) return;
     const M = {};
@@ -2744,6 +2753,7 @@ export function createRenderer3D(canvas) {
   let baseSpiderScale = 1; 
   const insectModels = {};
   const insectGltf = {};
+const insectBaseSize = {};
   // 昆虫模型：vinish.dev 的 12 只包（CC BY 4.0），自带贴图和 Idle/Walk/Fly 动画
   const INSECT_MODEL = { aphid: 'ladybug', fly: 'house-fly', moth: 'cicada', beetle: 'stag-beetle', ant: 'ant' };
   /* 蜘蛛模型没有 UV、没有贴图，是一整块灰模。按静止顶点位置刷顶点色：
@@ -3475,22 +3485,8 @@ export function createRenderer3D(canvas) {
     for (const f of state.fx) {
       if (seen.has(f)) continue;
       seen.add(f);
-      // 吃掉 / 受击不再画地面光圈：只保留“咬合”的动作反馈
-      if (f.type === 'burst') {
-        spider.userData.biteT = 0.24;
-        continue;
-      }
-      if (f.type !== 'slash') continue;
-      const color = 0xdffff0;
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.12, 0.2, 18),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(toX(f.x), toY(f.h || 0) + 0.1, toZ(f.z));
-      ring.userData.life = 0;
-      world.add(ring);
-      (world.userData.fxRings || (world.userData.fxRings = [])).push(ring);
+      // 吃 / 咬 / 受击一律不画地面光圈，只保留蜘蛛的咬合动作
+      if (f.type === 'burst') spider.userData.biteT = 0.24;
     }
     const rings = world.userData.fxRings || [];
     for (let i = rings.length - 1; i >= 0; i--) {
@@ -3805,43 +3801,15 @@ export function createRenderer3D(canvas) {
   // 威胁事件的落点警戒环：预警 2.2 秒内由大收到 r，收拢的那一刻落点。
   // 只靠飘字提示不够——3D 里玩家视线在画面中央，需要一个贴地的空间提示，
   // 否则「鸟影」是一个看不见来源的伤害。
-  let hazardRing = null;
   let hazardBird = null;
   let hazardAge = 0;
   function syncHazard(state, dt) {
     const ev = state.event;
     if (!ev) {
-      if (hazardRing) hazardRing.visible = false;
       if (hazardBird) hazardBird.visible = false;
       hazardAge = 0;
       return;
     }
-    if (!hazardRing || !hazardRing.parent) {
-      hazardRing = new THREE.Group();
-      // depthTest:false + 抬高 —— 这张图铺了 24000 片草叶，
-      // 贴地的圆环会被草挡掉大半，玩家看不到等于没有预警。
-      // 警戒环是 UI 性质的东西，让它在最前面画，穿过草也看得清。
-      const outer = new THREE.Mesh(
-        new THREE.RingGeometry(0.9, 1, 48),
-        new THREE.MeshBasicMaterial({ color: 0xff8a4d, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
-      );
-      outer.rotation.x = -Math.PI / 2;
-      outer.userData.isOuter = true;
-      outer.frustumCulled = false;
-      outer.renderOrder = 998;
-      hazardRing.add(outer);
-      const fill = new THREE.Mesh(
-        new THREE.CircleGeometry(1, 40),
-        new THREE.MeshBasicMaterial({ color: 0xff6b3a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
-      );
-      fill.rotation.x = -Math.PI / 2;
-      fill.userData.isFill = true;
-      fill.frustumCulled = false;
-      fill.renderOrder = 997;
-      hazardRing.add(fill);
-      world.add(hazardRing);
-    }
-    hazardRing.visible = true;
     hazardAge += dt;
     // 鸟影：从画面外俯冲下来的阴影，落在警戒环上
     if (!hazardBird || !hazardBird.parent) {
@@ -3861,20 +3829,6 @@ export function createRenderer3D(canvas) {
     hazardBird.scale.set(rr * 1.9 * shrink, rr * 2.15 * shrink, 1);
     hazardBird.rotation.z = hazardAge * 0.5;
     hazardBird.material.opacity = 0.2 + 0.26 * (1 - k0);
-    const k = k0;
-    // 外环从 1.6r 收到 r，读作「要砸下来了」
-    const R = (ev.r / S) * (1 + 0.6 * k);
-    const pulse = 0.55 + 0.45 * Math.sin(hazardAge * 18);
-    hazardRing.position.set(toX(ev.x), toY(ev.h) + 0.9, toZ(ev.z));
-    for (const c of hazardRing.children) {
-      if (c.userData.isOuter) {
-        c.scale.setScalar(R);
-        c.material.opacity = (0.45 + 0.35 * pulse) * (1 - k * 0.35);
-      } else if (c.userData.isFill) {
-        c.scale.setScalar((ev.r / S) * 0.98);
-        c.material.opacity = 0.05 + 0.09 * pulse;
-      }
-    }
   }
 
   function render(state, dt, t) {
