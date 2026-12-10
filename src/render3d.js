@@ -1627,11 +1627,11 @@ export function createRenderer3D(canvas) {
       const tx = (rand() - 0.5) * 0.8;
       const tz = (rand() - 0.5) * 0.8;
       const s = 0.42 + rand() * 0.55;
-      const sy = tall ? Math.min(2.0, tall * (0.8 + rand() * 0.6)) : 0.22 + rand() * 0.6;
+      const sy = tall ? Math.min(2.6, tall * (0.9 + rand() * 0.6)) : 0.4 + rand() * 0.85;
       if (tall > 0 && tallN < TALL_CAP) {
         // 高草走单独的宽叶几何：叶形 + 更浓的绿，不再是白色直针
         const s2 = 0.8 + rand() * 0.5;
-        const sy2 = Math.min(1.9, tall * (0.9 + rand() * 0.5));
+        const sy2 = Math.min(3.2, tall * (1.15 + rand() * 0.7));
         pos.set(toX(wx), h - 0.03, toZ(wz));
         q.setFromEuler(new THREE.Euler(tx * 0.5, rotY, tz * 0.5, 'YXZ'));
         scl.set(s2, sy2, s2);
@@ -2467,6 +2467,7 @@ export function createRenderer3D(canvas) {
     loadQuaterniusSpider(state);
     const names = ['log'];
     const loaded = await Promise.all(names.map((n) => getModel(n)));
+    const plantAsset = await getGltf('plants', 'proc');
     const insectNames = Object.values(INSECT_MODEL);
     const insectLoaded = await Promise.all(insectNames.map((n) => getGltf(n, 'insects2/insects')));
     insectNames.forEach((n, i) => { if (insectLoaded[i]) { insectGltf[n] = insectLoaded[i]; insectModels[n] = insectLoaded[i].scene; } });
@@ -2529,14 +2530,14 @@ export function createRenderer3D(canvas) {
       addSway(holder, 0.02);
       world.add(holder);
     };
-    for (let i = 0; i < 80; i++) placeBush(80 + rand() * (W - 200), 80 + rand() * (H - 160), 0.3 + rand() * 0.32);
+    for (let i = 0; i < 80; i++) placeBush(80 + rand() * (W - 200), 80 + rand() * (H - 160), 0.45 + rand() * 0.5);
     // 花丛：用程序化花（雏菊 / 铃兰 / 绒球），不再用平贴的 Kenney 花头
     const flowerVariants = ['daisy', 'bell', 'pompom'];
     const placeFlower = (wx, wz) => {
       const zone = zoneAt(state, wx, wz);
       if (zone === 'snow' || zone === 'rock' || inPond(wx, wz)) return;
       if (nearRock(state, wx, wz, 1.0)) return;
-      const fake = { x: wx, z: wz, h: (0.5 + rand() * 0.65) * S, seed: rand() * 100, r: 8 };
+      const fake = { x: wx, z: wz, h: (0.9 + rand() * 1.0) * S, seed: rand() * 100, r: 8 };
       const g = buildPlant(fake, { variant: flowerVariants[Math.floor(rand() * 3)] });
       g.quaternion.premultiply(slopeQuat(state, wx, wz, 0.3)).multiply(new THREE.Quaternion().setFromAxisAngle(UP, rand() * 6.28));
       addSway(g, 0.04);
@@ -2554,7 +2555,7 @@ export function createRenderer3D(canvas) {
         placeFlower(cx + Math.cos(a) * rr, cz + Math.sin(a) * rr);
       }
     }
-    for (let i = 0; i < 56; i++) placeMushroom(80 + rand() * (W - 200), 80 + rand() * (H - 160), 0.14 + rand() * 0.16);
+    for (let i = 0; i < 56; i++) placeMushroom(80 + rand() * (W - 200), 80 + rand() * (H - 160), 0.26 + rand() * 0.3);
     scatter('log', 9, 0.3, 0.52, 'log', { outline: true, occlude: true });
 
     // 地形大件：树桩 + 大蘑菇 + 大灌木 + 大倒木，让地面有疏密变化
@@ -2565,21 +2566,22 @@ export function createRenderer3D(canvas) {
       const zone = zoneAt(state, wx, wz);
       if (zone === 'snow' || zone === 'rock' || inPond(wx, wz)) continue;
       if (nearRock(state, wx, wz, 1.1) || nearPlant(wx, wz)) continue;
-      const holder = buildStump(0.5 + rand() * 0.55, 0.3 + rand() * 0.26);
+      const holder = buildStump(0.8 + rand() * 0.8, 0.45 + rand() * 0.4);
       settle(holder, state, wx, wz, rand() * 6.28, 0.3);
       world.add(holder);
-      // 树桩是看得见的实心物件：登记成阻挡，别让蜘蛛穿过木头
+      // 树桩并入地形抬升：可以走上去，不再当实心障碍
       {
         const bb = new THREE.Box3().setFromObject(holder);
-        (state.blockers || (state.blockers = [])).push({
+        (state.solids || (state.solids = [])).push({
           x: wx,
           z: wz,
-          r: Math.max(10, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.5 * S)
+          r: Math.max(12, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.5 * S),
+          topPx: bb.max.y * S
         });
       }
     }
-    for (let i = 0; i < 16; i++) placeMushroom(140 + rand() * (W - 280), 140 + rand() * (H - 280), 0.38 + rand() * 0.17);
-    for (let i = 0; i < 20; i++) placeBush(140 + rand() * (W - 280), 140 + rand() * (H - 280), 0.8 + rand() * 0.45);
+    for (let i = 0; i < 16; i++) placeMushroom(140 + rand() * (W - 280), 140 + rand() * (H - 280), 0.68 + rand() * 0.32);
+    for (let i = 0; i < 20; i++) placeBush(140 + rand() * (W - 280), 140 + rand() * (H - 280), 1.2 + rand() * 0.7);
     // 蘑菇圈 / 石堆：小地标，走路时有个参照
     for (let ring = 0; ring < 4; ring++) {
       const wx = 400 + rand() * (W - 800);
@@ -2589,7 +2591,7 @@ export function createRenderer3D(canvas) {
       const rad = 120 + rand() * 70;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + rand() * 0.2;
-        placeMushroom(wx + Math.cos(a) * rad, wz + Math.sin(a) * rad, 0.3 + rand() * 0.16);
+        placeMushroom(wx + Math.cos(a) * rad, wz + Math.sin(a) * rad, 0.55 + rand() * 0.3);
       }
     }
     for (let c = 0; c < 6; c++) {
@@ -2641,8 +2643,39 @@ export function createRenderer3D(canvas) {
         world.add(holder);
       }
     };
-    treeBand(26, 1.4, 2.4);
-    treeBand(16, 1.8, 2.8);
+    treeBand(30, 4.0, 7.0);
+    treeBand(18, 5.0, 9.0);
+
+    // Blender 生成的植物资产（草丛 / 蕨叶 / 小花，带顶点色）：撒在草地上做层次
+    if (plantAsset) {
+      const protos = [];
+      plantAsset.scene.traverse((o) => {
+        if (o.isMesh) protos.push(o);
+      });
+      if (protos.length) {
+        for (let i = 0; i < 90; i++) {
+          const wx = 120 + rand() * (W - 240);
+          const wz = 120 + rand() * (H - 240);
+          const zone = zoneAt(state, wx, wz);
+          if (zone !== 'grass') continue;
+          if (inPond(wx, wz) || nearRock(state, wx, wz, 1.05)) continue;
+          const src = protos[Math.floor(rand() * protos.length)];
+          const mesh = src.clone(true);
+          mesh.traverse((o) => {
+            if (!o.isMesh) return;
+            o.material = mat(0xffffff, { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+            o.castShadow = true;
+            o.receiveShadow = true;
+          });
+          mesh.position.set(toX(wx), groundH(state, wx, wz) / S - 0.02, toZ(wz));
+          mesh.rotation.y = rand() * 6.28;
+          const sc = 1.3 + rand() * 1.1;
+          mesh.scale.setScalar(sc);
+          addSway(mesh, 0.03);
+          world.add(mesh);
+        }
+      }
+    }
 
     // 程序化石头的镜头遮挡职责由 build() 里的 occluders 保留，这里只补上装饰物
     world.userData.occluders = [...(world.userData.occluders || []), ...decoOccluders];
@@ -3442,14 +3475,19 @@ export function createRenderer3D(canvas) {
     for (const f of state.fx) {
       if (seen.has(f)) continue;
       seen.add(f);
-      const color = f.type === 'slash' ? 0xdffff0 : f.color || 0x9df7c0;
+      // 吃掉 / 受击不再画地面光圈：只保留“咬合”的动作反馈
+      if (f.type === 'burst') {
+        spider.userData.biteT = 0.24;
+        continue;
+      }
+      if (f.type !== 'slash') continue;
+      const color = 0xdffff0;
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.12, 0.2, 18),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(toX(f.x), toY(f.h || 0) + 0.1, toZ(f.z));
-      if (f.type === 'burst') spider.userData.biteT = 0.24;
       ring.userData.life = 0;
       world.add(ring);
       (world.userData.fxRings || (world.userData.fxRings = [])).push(ring);
