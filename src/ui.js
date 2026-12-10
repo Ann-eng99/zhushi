@@ -148,11 +148,16 @@ export function updateHUD(state) {
   const hunters = state.predators ? state.predators.length : 0;
   // 危险要带秒数：只有「危险」两个字，玩家没法判断该不该现在就跑
   const danger = state.event ? ' · 危险 ' + Math.max(0, state.event.t).toFixed(1) + 's' : '';
+  // ?debug=1 时在地形行显示坐标：卡住时可以直接报坐标定位
+  const dbgPos = location.search.includes('debug')
+    ? ` · ${Math.round(state.spider.x)},${Math.round(state.spider.z)}`
+    : '';
   $('#hud-terrain').textContent =
     state.terrain.name +
     (hunters ? ' · 天敌 ' + hunters : '') +
     (state.resting ? (state.inCave ? ' · 洞穴' : ' · 回巢') : '') +
-    danger;
+    danger +
+    dbgPos;
   $('#hud-terrain').classList.toggle('danger', !!state.event);
   $('#hud-envs').innerHTML = state.envs.map((e) => `<b title="${e.desc}">${e.name}</b>`).join('');
 }

@@ -294,7 +294,7 @@ export function createRenderer3D(canvas) {
   renderer.toneMappingExposure = 1.13;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 300);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 560);
 
   /* ---------- 植物摇摆：整株绕根部轻微晃，别让花像插在棍子上 ---------- */
   let swayers = [];
@@ -311,7 +311,7 @@ export function createRenderer3D(canvas) {
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.radius = 3.5;
   sun.shadow.bias = -0.0007;
-  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 60 });
+  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 });
   // 光的目标点跟着蜘蛛走：这样光的方向恒定，只平移光的覆盖范围
   const sunTarget = new THREE.Object3D();
   sun.target = sunTarget;
@@ -426,7 +426,7 @@ export function createRenderer3D(canvas) {
   function buildGround(state) {
     const wU = W / S;
     const hU = H / S;
-    const geo = new THREE.PlaneGeometry(wU * 3.4, hU * 3.4, 360, 250);
+    const geo = new THREE.PlaneGeometry(wU * 3.4, hU * 3.4, 520, 360);
     const pos = geo.attributes.position;
     const colors = [];
     const zoneCols = {};
@@ -1514,7 +1514,7 @@ export function createRenderer3D(canvas) {
     const col = new THREE.Color();
 
     // 草：细长叶片成簇生长，倾斜角度大，远看成片、近看有层次
-    const N = 24000;
+    const N = 46000;
     // 片状叶片：根部宽、尖端收细，带一点侧弯；中脉压暗，叶缘压暗，根深尖亮
     const bladeGeo = (() => {
       const g = new THREE.PlaneGeometry(0.085, 1, 3, 5);
@@ -1552,7 +1552,7 @@ export function createRenderer3D(canvas) {
       return dx * dx + dz * dz < 1;
     };
     const clusters = [];
-    for (let i = 0; i < 1650; i++) {
+    for (let i = 0; i < 3000; i++) {
       clusters.push({
         x: 70 + rand() * (W - 180),
         z: 70 + rand() * (H - 140),
@@ -1625,7 +1625,7 @@ export function createRenderer3D(canvas) {
 
     // 草丛：成簇的程序化草，替掉 Kenney 的扁片草丛（一个 InstancedMesh，单次绘制）
     {
-      const TUFT = 520;
+      const TUFT = 1000;
       const PER = 6;
       const tuft = new THREE.InstancedMesh(
         bladeGeo,
@@ -1689,7 +1689,7 @@ export function createRenderer3D(canvas) {
       g2.fill();
       const cloverTex = new THREE.CanvasTexture(cv);
       cloverTex.colorSpace = THREE.SRGBColorSpace;
-      const CN = 5200;
+      const CN = 10000;
       const cloverGeo = new THREE.PlaneGeometry(1, 1);
       const clover = new THREE.InstancedMesh(
         cloverGeo,
@@ -1803,7 +1803,7 @@ export function createRenderer3D(canvas) {
     const sandZone = state.scene.sand;
     if (sandZone) {
       // 沙丘改由地形起伏表现，不再放一块块石头
-      const SN2 = 420;
+      const SN2 = 800;
       const dryGrass = new THREE.InstancedMesh(
         bladeGeo,
         mat(0xffffff, { roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }),
@@ -1828,7 +1828,7 @@ export function createRenderer3D(canvas) {
     // 沼泽：水边芦苇丛（用弯曲的草叶，不是尖刺）
     const pond = state.scene.pond;
     if (pond) {
-      const RN = 900;
+      const RN = 1600;
       const reeds = new THREE.InstancedMesh(bladeGeo, mat(0xffffff, { roughness: 0.9, side: THREE.DoubleSide, vertexColors: true }), RN);
       // 芦苇细长，低角度太阳会把影子拉成一根根黑线，干脆不投影
       reeds.castShadow = false;
@@ -1862,8 +1862,8 @@ export function createRenderer3D(canvas) {
     if (caveZone) {
       const cx = caveZone.x * W;
       const cz = caveZone.z * H;
-      const ringX = 380;
-      const ringZ = 300;
+      const ringX = 760;
+      const ringZ = 600;
       // 洞内地面压暗
       const floorDark = new THREE.Mesh(
         new THREE.CircleGeometry(1, 40),
@@ -1892,9 +1892,9 @@ export function createRenderer3D(canvas) {
       };
       // 石壁：绕一圈，南侧（+z）留 0.6 rad 的豁口当入口
       const wallAngles = [];
-      for (let a = 0.62 * Math.PI; a <= 2.38 * Math.PI; a += 0.22 * Math.PI) {
+      for (let a = 0; a < Math.PI * 2; a += 0.055 * Math.PI) {
         // 石门洞那一格不放石壁，否则门被自己的墙堵死
-        if (Math.abs(a - 1.5 * Math.PI) < 0.14 * Math.PI) continue;
+        if (Math.abs(a - 1.5 * Math.PI) < 0.05 * Math.PI) continue;
         wallAngles.push(a);
       }
       for (const a of wallAngles) {
@@ -1902,11 +1902,11 @@ export function createRenderer3D(canvas) {
         const px = cx + Math.cos(a) * ringX * w;
         const pz = cz + Math.sin(a) * ringZ * w;
         const gy = groundH(state, px, pz) / S;
-        const rad = 0.62 + rand() * 0.3;
-        const sy = 4.2 + rand() * 1.1;
+        const rad = 1.25 + rand() * 0.5;
+        const sy = 5.4 + rand() * 1.6;
         const rock = new THREE.Mesh(wallGeo(rad, rand() * 10), mat(0x4f4a42, { roughness: 0.98, flatShading: true }));
         rock.position.set(toX(px), gy + rad * 0.05, toZ(pz));
-        rock.scale.set(1.1 + rand() * 0.3, sy, 1.0 + rand() * 0.25);
+        rock.scale.set(1.35 + rand() * 0.4, sy, 1.2 + rand() * 0.35);
         rock.rotation.set((rand() - 0.5) * 0.1, rand() * 6.28, (rand() - 0.5) * 0.1);
         rock.castShadow = true;
         rock.receiveShadow = true;
@@ -1932,16 +1932,16 @@ export function createRenderer3D(canvas) {
         const doorX = cx;
         const doorZ = cz - ringZ * 1.0;
         const gy = groundH(state, doorX, doorZ) / S;
-        const dark = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.8), new THREE.MeshBasicMaterial({ color: 0x060504 }));
-        dark.position.set(toX(doorX), gy + 1.36, toZ(doorZ) + 0.02);
+        const dark = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.2), new THREE.MeshBasicMaterial({ color: 0x060504 }));
+        dark.position.set(toX(doorX), gy + 2.0, toZ(doorZ) + 0.02);
         dark.renderOrder = 1;
         grp.add(dark);
         for (const s of [-1, 1]) {
-          const px = doorX + s * 1.45 * S;
+          const px = doorX + s * 2.6 * S;
           const pz = doorZ;
           const gpy = groundH(state, px, pz) / S;
-          const pil = new THREE.Mesh(wallGeo(0.55, 3 + s), mat(0x4c463e, { roughness: 0.98, flatShading: true }));
-          pil.scale.set(0.95, 5.6, 0.95);
+          const pil = new THREE.Mesh(wallGeo(0.9, 3 + s), mat(0x4c463e, { roughness: 0.98, flatShading: true }));
+          pil.scale.set(1.2, 8.0, 1.2);
           pil.position.set(toX(px), gpy + 0.15, toZ(pz));
           pil.rotation.y = s * 0.25;
           pil.castShadow = true;
@@ -1950,8 +1950,8 @@ export function createRenderer3D(canvas) {
           grp.add(pil);
         }
         const lintel = new THREE.Mesh(wallGeo(1, 9.1), mat(0x4c463e, { roughness: 0.98, flatShading: true }));
-        lintel.position.set(toX(doorX), gy + 3.0, toZ(doorZ));
-        lintel.scale.set(2.6, 0.5, 1.15);
+        lintel.position.set(toX(doorX), gy + 4.6, toZ(doorZ));
+        lintel.scale.set(4.2, 0.7, 1.6);
         lintel.rotation.y = 0.06;
         lintel.castShadow = true;
         lintel.receiveShadow = true;
@@ -1996,7 +1996,7 @@ export function createRenderer3D(canvas) {
 
       // 洞底铺一层扁平石板：让洞里读作「石头地面」，不是一块黑斑
       {
-        const SBN = 26;
+        const SBN = 52;
         const slabGeo = new THREE.CircleGeometry(1, 7);
         const slabs = new THREE.InstancedMesh(slabGeo, mat(0x5a554c, { roughness: 1, flatShading: true, side: THREE.DoubleSide }), SBN);
         let sn = 0;
@@ -2160,7 +2160,7 @@ export function createRenderer3D(canvas) {
     // 地面细节交给草丛和碎石。
 
     // 碎石
-    const P = 90;
+    const P = 160;
     const pebbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0), mat(0x6f6a60, { roughness: 1 }), P);
     for (let i = 0; i < P; i++) {
       const wx = 60 + rand() * (W - 160);
@@ -2486,7 +2486,7 @@ export function createRenderer3D(canvas) {
       addSway(holder, 0.02);
       world.add(holder);
     };
-    for (let i = 0; i < 34; i++) placeBush(80 + rand() * (W - 200), 80 + rand() * (H - 160), 0.3 + rand() * 0.32);
+    for (let i = 0; i < 80; i++) placeBush(80 + rand() * (W - 200), 80 + rand() * (H - 160), 0.3 + rand() * 0.32);
     // 花丛：用程序化花（雏菊 / 铃兰 / 绒球），不再用平贴的 Kenney 花头
     const flowerVariants = ['daisy', 'bell', 'pompom'];
     const placeFlower = (wx, wz) => {
@@ -2499,7 +2499,7 @@ export function createRenderer3D(canvas) {
       addSway(g, 0.04);
       world.add(g);
     };
-    for (let c = 0; c < 14; c++) {
+    for (let c = 0; c < 30; c++) {
       const cx = 220 + rand() * (W - 440);
       const cz = 220 + rand() * (H - 440);
       const zc = zoneAt(state, cx, cz);
@@ -2511,12 +2511,12 @@ export function createRenderer3D(canvas) {
         placeFlower(cx + Math.cos(a) * rr, cz + Math.sin(a) * rr);
       }
     }
-    for (let i = 0; i < 24; i++) placeMushroom(80 + rand() * (W - 200), 80 + rand() * (H - 160), 0.14 + rand() * 0.16);
+    for (let i = 0; i < 56; i++) placeMushroom(80 + rand() * (W - 200), 80 + rand() * (H - 160), 0.14 + rand() * 0.16);
     scatter('log', 9, 0.3, 0.52, 'log', { outline: true, occlude: true });
 
     // 地形大件：树桩 + 大蘑菇 + 大灌木 + 大倒木，让地面有疏密变化
     const nearPlant = (wx, wz, pad = 46) => state.plants.some((p) => Math.hypot(wx - p.x, wz - p.z) < p.r + pad);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 16; i++) {
       const wx = 140 + rand() * (W - 280);
       const wz = 140 + rand() * (H - 280);
       const zone = zoneAt(state, wx, wz);
@@ -2535,10 +2535,10 @@ export function createRenderer3D(canvas) {
         });
       }
     }
-    for (let i = 0; i < 8; i++) placeMushroom(140 + rand() * (W - 280), 140 + rand() * (H - 280), 0.38 + rand() * 0.17);
-    for (let i = 0; i < 9; i++) placeBush(140 + rand() * (W - 280), 140 + rand() * (H - 280), 0.8 + rand() * 0.45);
+    for (let i = 0; i < 16; i++) placeMushroom(140 + rand() * (W - 280), 140 + rand() * (H - 280), 0.38 + rand() * 0.17);
+    for (let i = 0; i < 20; i++) placeBush(140 + rand() * (W - 280), 140 + rand() * (H - 280), 0.8 + rand() * 0.45);
     // 蘑菇圈 / 石堆：小地标，走路时有个参照
-    for (let ring = 0; ring < 2; ring++) {
+    for (let ring = 0; ring < 4; ring++) {
       const wx = 400 + rand() * (W - 800);
       const wz = 400 + rand() * (H - 800);
       if (zoneAt(state, wx, wz) === 'rock' || inPond(wx, wz) || nearRock(state, wx, wz, 1.2)) continue;
@@ -2549,7 +2549,7 @@ export function createRenderer3D(canvas) {
         placeMushroom(wx + Math.cos(a) * rad, wz + Math.sin(a) * rad, 0.3 + rand() * 0.16);
       }
     }
-    for (let c = 0; c < 3; c++) {
+    for (let c = 0; c < 6; c++) {
       const wx = 300 + rand() * (W - 600);
       const wz = 300 + rand() * (H - 600);
       if (zoneAt(state, wx, wz) === 'rock' || inPond(wx, wz) || nearRock(state, wx, wz, 1.2)) continue;
@@ -2557,7 +2557,7 @@ export function createRenderer3D(canvas) {
       settle(holder, state, wx, wz, rand() * 6.28, 0.25);
       world.add(holder);
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       const wx = 160 + rand() * (W - 320);
       const wz = 160 + rand() * (H - 320);
       if (inPond(wx, wz) || zoneAt(state, wx, wz) === 'rock') continue;

@@ -218,12 +218,12 @@ export function createRun(seed = Date.now()) {
     let placed = 0;
     for (let tries = 0; placed < scene.rockCount && tries < scene.rockCount * 12; tries++) {
       const a = rand() * Math.PI * 2;
-      const rad = 220 + rand() * 700;
+      const rad = 440 + rand() * 1400;
       const x = clamp(W / 2 + Math.cos(a) * rad * 1.15, 200, W - 320);
       const z = clamp(H / 2 + Math.sin(a) * rad, 200, H - 200);
       // 洞里和洞口前场不放散石，免得把石门洞堵住
       if (cv && Math.hypot(x - caveX, z - caveZ) < 560) continue;
-      rocks.push({ x, z, r: 90 + rand() * 110, h: 70 + rand() * 90, seed: rand() * 100 });
+      rocks.push({ x, z, r: 180 + rand() * 220, h: 120 + rand() * 160, seed: rand() * 100 });
       placed++;
     }
   }
@@ -364,9 +364,9 @@ export function createRun(seed = Date.now()) {
   spawnPrey(state, 4, false, false);
   spawnPredator(state, scene.predator);
   // 光点：位置定好后再按地形算高度；颜色/大小/价值按稀有度分级
-  for (let i = 0; i < 140; i++) {
+  for (let i = 0; i < 420; i++) {
     const a = rand() * Math.PI * 2;
-    const rad = 260 + rand() * 1000;
+    const rad = 420 + rand() * 2000;
     const ox = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
     const oz = clamp(H / 2 + Math.sin(a) * rad, 120, H - 120);
     orbs.push(makeOrb(rand, ox, oz, Math.max(0, groundH(state, ox, oz))));
@@ -572,12 +572,7 @@ export function tryStrike(state) {
       }
     }
   }
-  if (st.dash > 26 && !s.surf) {
-    s.dashT = 0.14;
-    s.dashVX = aimX * st.dash / 0.14;
-    s.dashVZ = aimZ * st.dash / 0.14;
-    if (st.passive === 'hardLanding') s.landLock = 0.35;
-  }
+  // F 就是原地啃咬，不再附带突进：突进会让每次攻击都往前跳一下
   state.strikeSeq = (state.strikeSeq || 0) + 1;
   state.strikeHit = hitCount > 0;
 }
@@ -665,17 +660,23 @@ function resolveSolid(state, o, pad = 12, climbRocks = false) {
     const cz = cv.z * H;
     const dx = o.x - cx;
     const dz = o.z - cz;
-    const d = Math.hypot(dx / 380, dz / 300);
+    const d = Math.hypot(dx / 760, dz / 600);
     const ang = Math.atan2(dz, dx);
     // 北门那一小段角度留空，其余是石壁
-    const doorGap = Math.abs(Math.atan2(Math.sin(ang + Math.PI / 2), Math.cos(ang + Math.PI / 2))) < 0.4;
-    if (!doorGap && d > 0.9 && d < 1.08) {
-      const target = d > 0.92 ? 1.09 : 0.88;
-      const k = target / Math.max(0.001, d);
-      o.x = cx + dx * k;
-      o.z = cz + dz * k;
-      o.vx *= 0.3;
-      o.vz *= 0.3;
+    const doorGap = Math.abs(Math.atan2(Math.sin(ang + Math.PI / 2), Math.cos(ang + Math.PI / 2))) < 0.13;
+    if (!doorGap && d > 0.94 && d < 1.06) {
+      const target = d > 1 ? 1.07 : 0.93;
+      // 贴着墙滑开，而不是一帧弹到墙外：每帧最多推 260*dt
+      const wantX = cx + (dx / d) * 760 * target;
+      const wantZ = cz + (dz / d) * 600 * target;
+      const sx = wantX - o.x;
+      const sz = wantZ - o.z;
+      const sl = Math.hypot(sx, sz) || 1;
+      const step = Math.min(sl, 260 * 0.016);
+      o.x += (sx / sl) * step;
+      o.z += (sz / sl) * step;
+      o.vx *= 0.6;
+      o.vz *= 0.6;
     }
   }
 }
@@ -1095,7 +1096,7 @@ export function update(state, dt, input) {
       o.t -= dt;
       if (o.t <= 0) {
         const a = state.rand() * Math.PI * 2;
-        const rad = 260 + state.rand() * 1000;
+        const rad = 420 + state.rand() * 2000;
         const nx = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
         const nz = clamp(H / 2 + Math.sin(a) * rad, 120, H - 120);
         Object.assign(o, makeOrb(state.rand, nx, nz, Math.max(0, groundH(state, nx, nz))));
