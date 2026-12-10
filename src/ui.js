@@ -1,4 +1,4 @@
-﻿// 界面层：菜单 / 进化 / 结算 / 图鉴 / HUD
+// 界面层：菜单 / 进化 / 结算 / 图鉴 / HUD
 import { FORMS, TERRAINS, MUTATIONS, RARITY } from './data.js';
 
 const KEY = 'zhushi-meta-v1';
@@ -108,6 +108,17 @@ export function updateHUD(state) {
   const need = mature ? f.matureAt || 140 : f.bioNeeded || 1;
   const bioP = Math.min(1, state.biomass / need);
   $('#hud-bio').style.width = (bioP * 100).toFixed(1) + '%';
+  // 每一阶段是一条独立成长条：进化后条子清零、上限换成新值，这里闪一下提示「换条了」
+  const bioBar = document.querySelector('.bar.bio');
+  if (bioBar) {
+    const st = String(state.stage || 0);
+    if (bioBar.dataset.stage !== st) {
+      bioBar.dataset.stage = st;
+      bioBar.classList.remove('stageup');
+      void bioBar.offsetWidth;
+      bioBar.classList.add('stageup');
+    }
+  }
   $('#hud-bio-t').textContent = mature
     ? '卵囊成熟 ' + Math.floor(state.biomass) + ' / ' + need
     : '生物质 ' + Math.floor(state.biomass) + ' / ' + need;

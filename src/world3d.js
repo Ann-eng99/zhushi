@@ -1,4 +1,4 @@
-// 《蛛噬 3D》模拟：地形高度场 + 可攀爬面（花茎 / 竖直墙面）
+﻿// 《蛛噬 3D》模拟：地形高度场 + 可攀爬面（花茎 / 竖直墙面）
 import { FORMS, PREY, PREDATORS, THREAT, MUTATIONS, ENV_MODS, RARITY_WEIGHT } from './data.js';
 import { SCENE } from './terrains3d.js';
 
@@ -168,6 +168,29 @@ export function computeStats(formId, mutations) {
   return s;
 }
 
+/* ---------------- 光点 ---------------- */
+// 白 / 蓝 / 黄 / 紫 / 橙：越往后越稀有、给得越多、颗粒略大，
+// 但整体都保持细小颗粒的尺度（最大也只有基础颗粒的 1.15 倍）。
+const ORB_TIERS = [
+  { v: 1, color: 0xf4f8ff, w: 44, s: 0.55 },
+  { v: 2, color: 0x54b4ff, w: 28, s: 0.7 },
+  { v: 3, color: 0xffd24a, w: 16, s: 0.85 },
+  { v: 5, color: 0xa86bff, w: 8, s: 1.0 },
+  { v: 8, color: 0xff7a2a, w: 4, s: 1.15 }
+];
+function pickOrbTier(rand) {
+  const total = ORB_TIERS.reduce((a, t) => a + t.w, 0);
+  let r = rand() * total;
+  for (const t of ORB_TIERS) {
+    r -= t.w;
+    if (r <= 0) return t;
+  }
+  return ORB_TIERS[0];
+}
+function makeOrb(rand, x, z, h) {
+  const tier = pickOrbTier(rand);
+  return { x, z, h, value: tier.v, color: tier.color, size: tier.s, tier: ORB_TIERS.indexOf(tier), dead: false, t: 0, bob: rand() * 6.28 };
+}
 /* ---------------- 开局 ---------------- */
 
 export function createRun(seed = Date.now()) {
@@ -338,13 +361,13 @@ export function createRun(seed = Date.now()) {
   spawnPrey(state, 5, true, true);
   spawnPrey(state, 4, false, false);
   spawnPredator(state, scene.predator);
-  // 光点：位置定好后再按地形算高度
-  for (let i = 0; i < 26; i++) {
+  // 光点：位置定好后再按地形算高度；颜色/大小/价值按稀有度分级
+  for (let i = 0; i < 34; i++) {
     const a = rand() * Math.PI * 2;
     const rad = 260 + rand() * 1000;
     const ox = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
     const oz = clamp(H / 2 + Math.sin(a) * rad, 120, H - 120);
-    orbs.push({ x: ox, z: oz, h: Math.max(0, groundH(state, ox, oz)), value: 1 + rand() * 2, dead: false, t: 0, bob: rand() * 6.28 });
+    orbs.push(makeOrb(rand, ox, oz, Math.max(0, groundH(state, ox, oz))));
   }
   state.orbs = orbs;
   return state;
@@ -1121,11 +1144,9 @@ export function update(state, dt, input) {
       if (o.t <= 0) {
         const a = state.rand() * Math.PI * 2;
         const rad = 260 + state.rand() * 1000;
-        o.x = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
-        o.z = clamp(H / 2 + Math.sin(a) * rad, 120, H - 120);
-        o.h = Math.max(0, groundH(state, o.x, o.z));
-        o.value = 1 + state.rand() * 2;
-        o.dead = false;
+        const nx = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
+        const nz = clamp(H / 2 + Math.sin(a) * rad, 120, H - 120);
+        Object.assign(o, makeOrb(state.rand, nx, nz, Math.max(0, groundH(state, nx, nz))));
       }
       continue;
     }

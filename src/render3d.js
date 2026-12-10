@@ -1,4 +1,4 @@
-// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
+﻿// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { FBXLoader } from '../vendor/addons/FBXLoader.js';
@@ -3101,25 +3101,31 @@ export function createRenderer3D(canvas) {
     }
     const flora = location.search.includes('noflora') ? new THREE.Group() : buildFlora(state);
     world.add(flora);
-    // 地面光点：核心小球 + 地面光晕，靠近就会被吸收
+    // 地面光点：细颗粒，白/蓝/黄/紫/橙，颜色和大小都按层级来
     {
       const orbMeshes = [];
-      const coreGeo = new THREE.SphereGeometry(0.16, 10, 8);
-      const coreMat = new THREE.MeshBasicMaterial({ color: 0xbdf3ff });
-      const haloMat = new THREE.MeshBasicMaterial({
-        map: softDiscTex,
-        color: 0x7fe4ff,
-        transparent: true,
-        opacity: 0.65,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      });
+      const coreGeo = new THREE.SphereGeometry(0.6, 8, 6);
+      const haloGeo = new THREE.PlaneGeometry(1, 1);
       for (const o of state.orbs || []) {
+        const col = o.color ?? 0xbfefff;
+        const sz = o.size ?? 0.7;
         const g = new THREE.Group();
-        const core = new THREE.Mesh(coreGeo, coreMat);
-        core.position.y = 0.12;
-        const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), haloMat);
+        const core = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: col }));
+        core.scale.setScalar(0.1 * sz);
+        core.position.y = 0.06;
+        const halo = new THREE.Mesh(
+          haloGeo,
+          new THREE.MeshBasicMaterial({
+            map: softDiscTex,
+            color: col,
+            transparent: true,
+            opacity: 0.32,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          })
+        );
         halo.rotation.x = -Math.PI / 2;
+        halo.scale.setScalar(0.42 * sz);
         halo.renderOrder = 2;
         g.add(core, halo);
         g.position.set(toX(o.x), toY(o.h), toZ(o.z));
