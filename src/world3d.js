@@ -655,9 +655,8 @@ function resolveSolid(state, o, pad = 12, climbRocks = false) {
       }
     }
   };
-  if (!climbRocks) for (const r of state.rocks) push(r.x, r.z, (r.visR || r.r * 0.55) * 0.95 + pad);
-  // 山头的裸岩露头（渲染层登记进来的）
-  for (const r of state.solids || []) push(r.x, r.z, r.r * 0.8 + pad);
+  // 石头不再挡路：它现在是地形的一部分，由 s.h 的抬升模拟「走上去」
+  // 山头裸岩不再挡路：它们和石头一样交给 s.h 的地形抬升
   const cv = state.scene.cave;
   if (cv) {
     const cx = cv.x * W;
@@ -912,32 +911,7 @@ export function update(state, dt, input) {
   const ax = input.mx !== undefined ? input.mx : (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const az = input.mz !== undefined ? input.mz : (input.down ? 1 : 0) - (input.up ? 1 : 0);
 
-  // 贴着石头、朝着它按 W 顶住 0.2 秒才吸附，路过不会误触发
-  if (!s.surf && !s.onRock && input.up && (s.climbCd || 0) <= 0) {
-    let target = null;
-    for (const r of state.rocks) {
-      const d = Math.hypot(s.x - r.x, s.z - r.z);
-      if (d > (r.visR || r.r * 0.62) + 12) continue;
-      const dot = (((r.x - s.x) * (s.aimX || 0) + (r.z - s.z) * (s.aimZ || 0)) / (d || 1));
-      if (dot > 0.1 || d < (r.visR || r.r * 0.62) * 0.7) {
-        target = r;
-        break;
-      }
-    }
-    // 花茎不再可爬：爬上去只能靠 S 慢慢下来，实际手感是「上得去、下不来」。
-    // 现在只保留岩石可攀爬（岩石有明确的顶面，翻上去能走下来）。
-    // 只有真的被挡住（这一帧几乎没位移）才累计吸附时间：
-    // 从旁边跑过花茎/石头不会被粘住往上爬
-    const moved = Math.hypot(s.x - (s.prevX ?? s.x), s.z - (s.prevZ ?? s.z));
-    if (target && moved < 3) s.blockT = (s.blockT || 0) + dt;
-    else s.blockT = 0;
-    if (target && s.blockT > 0.22) {
-      attachRock(state, target);
-      s.blockT = 0;
-    }
-  } else {
-    s.blockT = 0;
-  }
+  // 石头现在是地形的一部分（见下面 s.h 的石头抬升），不再吸附攀爬
 
   if (s.surf && s.surf.kind === 'plant') {
     const plant = s.surf.plant;
@@ -1060,6 +1034,16 @@ export function update(state, dt, input) {
     const ghNow = Math.max(0, groundH(state, s.x, s.z));
     // 从石头/高处下来时平滑落下，别一帧砸到地面
     s.h = ghNow >= s.h ? ghNow : Math.max(ghNow, s.h - 320 * dt);
+    // 石头 = 地形：走进石头/山头裸岩范围时高度顺着顶面抬上去，像走一段陡坡
+    for (const r of [...state.rocks, ...(state.solids || [])]) {
+      const vis = (r.visR || r.r) * 1.02;
+      const d = Math.hypot(s.x - r.x, s.z - r.z);
+      if (d >= vis) continue;
+      const ghRock = Math.max(0, groundH(state, r.x, r.z));
+      const top = Math.max(ghRock + 18, r.topPx || ghRock + 60);
+      const k = Math.min(1, (1 - d / vis) * 1.35);
+      s.h = Math.max(s.h, ghRock + (top - ghRock) * k);
+    }
     s.normal = groundNormal(state, s.x, s.z);
 
     // 体积碰撞：花茎是实心圆柱，撞上去会被挡住，推得够狠就爬上去

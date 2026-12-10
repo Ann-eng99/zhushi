@@ -2959,9 +2959,14 @@ export function createRenderer3D(canvas) {
         m.receiveShadow = true;
         m.userData.occlude = true;
         grp.add(m);
-        // 山头上的裸岩也要挡路：半径按实际包围盒量，别按形状假设
+        // 山头裸岩：不挡路，登记为地形抬升（和石头同一套），半径和顶高都按包围盒量
         const ob = new THREE.Box3().setFromObject(m);
-        state.solids.push({ x: wx, z: wz, r: Math.max(18, Math.max(ob.max.x - ob.min.x, ob.max.z - ob.min.z) * 0.5 * S) });
+        state.solids.push({
+          x: wx,
+          z: wz,
+          r: Math.max(18, Math.max(ob.max.x - ob.min.x, ob.max.z - ob.min.z) * 0.5 * S),
+          topPx: ob.max.y * S
+        });
       }
     }
     return grp;
