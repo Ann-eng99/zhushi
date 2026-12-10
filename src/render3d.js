@@ -1,4 +1,4 @@
-// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
+﻿// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { FBXLoader } from '../vendor/addons/FBXLoader.js';
@@ -1315,8 +1315,8 @@ export function createRenderer3D(canvas) {
       g.userData.mixer = mixer;
       g.userData.spin = p.type === 'fly' || p.type === 'moth' ? 0 : 0;
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.19, 0.26, 20),
-        new THREE.MeshBasicMaterial({ color: 0x9df7c0, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+        new THREE.RingGeometry(0.15, 0.21, 20),
+        new THREE.MeshBasicMaterial({ color: 0x9df7c0, transparent: true, opacity: 0.26, side: THREE.DoubleSide })
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = -0.05;
@@ -1353,7 +1353,7 @@ export function createRenderer3D(canvas) {
       b.scale.set(1.15, 0.8, 1);
       g.add(b);
     }
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 22), new THREE.MeshBasicMaterial({ color: 0x9df7c0, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.22, 22), new THREE.MeshBasicMaterial({ color: 0x9df7c0, transparent: true, opacity: 0.32, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = -0.05;
     g.add(ring);
@@ -2113,9 +2113,9 @@ export function createRenderer3D(canvas) {
     // 裸土 / 苔藓斑块：软边贴片，边缘化进草地
     const patchGeo = new THREE.PlaneGeometry(1, 1);
     const patchSpecs = [
-      { n: 110, color: 0x5f4d36, r: [0.5, 1.2], opacity: 0.26 },
-      { n: 90, color: 0x2f4a2a, r: [0.55, 1.35], opacity: 0.24 },
-      { n: 60, color: 0x8d7c52, r: [0.35, 0.8], opacity: 0.18 }
+      { n: 110, color: 0x5f4d36, r: [0.5, 1.2], opacity: 0.12 },
+      { n: 90, color: 0x2f4a2a, r: [0.55, 1.35], opacity: 0.1 },
+      { n: 60, color: 0x8d7c52, r: [0.35, 0.8], opacity: 0.08 }
     ];
     for (const spec of patchSpecs) {
       const pm = new THREE.MeshBasicMaterial({
@@ -3222,8 +3222,8 @@ export function createRenderer3D(canvas) {
     const spider = buildSpider();
     // 接触阴影：没有这层，角色像贴纸浮在地面上
     const contact = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.45, 1.45),
-      new THREE.MeshBasicMaterial({ map: softDiscTex, color: 0x0a1208, transparent: true, opacity: 0.34, depthWrite: false })
+      new THREE.PlaneGeometry(1.05, 1.05),
+      new THREE.MeshBasicMaterial({ map: softDiscTex, color: 0x0a1208, transparent: true, opacity: 0.2, depthWrite: false })
     );
     contact.rotation.x = -Math.PI / 2;
     contact.position.set(0, -0.28, -0.1);

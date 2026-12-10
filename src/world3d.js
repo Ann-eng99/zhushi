@@ -914,7 +914,6 @@ export function update(state, dt, input) {
   // 贴着石头、朝着它按 W 顶住 0.2 秒才吸附，路过不会误触发
   if (!s.surf && !s.onRock && input.up && (s.climbCd || 0) <= 0) {
     let target = null;
-    let kind = 'rock';
     for (const r of state.rocks) {
       const d = Math.hypot(s.x - r.x, s.z - r.z);
       if (d > (r.visR || r.r * 0.62) + 12) continue;
@@ -924,31 +923,15 @@ export function update(state, dt, input) {
         break;
       }
     }
-    // 花茎也能爬。attachPlant 以前从来没被任何地方调用——
-    // 也就是说「贴着茎按 W 往上爬」这个写在 README 里的动词，实际上是死代码。
-    // 现在爬高有了正收益（高处俯击 + 鸟影躲开），这个动词必须真的存在。
-    if (!target) {
-      for (const pl of state.plants) {
-        const base = Math.max(0, groundH(state, pl.x, pl.z));
-        if (s.h > base + pl.h) continue; // 已经在茎顶之上
-        const d = Math.hypot(s.x - pl.x, s.z - pl.z);
-        if (d > pl.r + 46) continue; // 必须贴住
-        const dot = ((pl.x - s.x) * (s.aimX || 0) + (pl.z - s.z) * (s.aimZ || 0)) / (d || 1);
-        if (dot > 0.35) {
-          target = pl;
-          kind = 'plant';
-          break;
-        }
-      }
-    }
+    // 花茎不再可爬：爬上去只能靠 S 慢慢下来，实际手感是「上得去、下不来」。
+    // 现在只保留岩石可攀爬（岩石有明确的顶面，翻上去能走下来）。
     // 只有真的被挡住（这一帧几乎没位移）才累计吸附时间：
     // 从旁边跑过花茎/石头不会被粘住往上爬
     const moved = Math.hypot(s.x - (s.prevX ?? s.x), s.z - (s.prevZ ?? s.z));
     if (target && moved < 3) s.blockT = (s.blockT || 0) + dt;
     else s.blockT = 0;
     if (target && s.blockT > 0.22) {
-      if (kind === 'plant') attachPlant(state, target);
-      else attachRock(state, target);
+      attachRock(state, target);
       s.blockT = 0;
     }
   } else {
