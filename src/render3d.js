@@ -3106,24 +3106,30 @@ export function createRenderer3D(canvas) {
       const orbMeshes = [];
       const coreGeo = new THREE.SphereGeometry(0.6, 8, 6);
       const haloGeo = new THREE.PlaneGeometry(1, 1);
+      const coreMats = new Map();
+      const haloMats = new Map();
       for (const o of state.orbs || []) {
         const col = o.color ?? 0xbfefff;
         const sz = o.size ?? 0.7;
         const g = new THREE.Group();
-        const core = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({ color: col }));
+        if (!coreMats.has(col)) coreMats.set(col, new THREE.MeshBasicMaterial({ color: col }));
+        const core = new THREE.Mesh(coreGeo, coreMats.get(col));
         core.scale.setScalar(0.1 * sz);
         core.position.y = 0.06;
-        const halo = new THREE.Mesh(
-          haloGeo,
-          new THREE.MeshBasicMaterial({
-            map: softDiscTex,
-            color: col,
-            transparent: true,
-            opacity: 0.32,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending
-          })
-        );
+        if (!haloMats.has(col)) {
+          haloMats.set(
+            col,
+            new THREE.MeshBasicMaterial({
+              map: softDiscTex,
+              color: col,
+              transparent: true,
+              opacity: 0.32,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            })
+          );
+        }
+        const halo = new THREE.Mesh(haloGeo, haloMats.get(col));
         halo.rotation.x = -Math.PI / 2;
         halo.scale.setScalar(0.42 * sz);
         halo.renderOrder = 2;
