@@ -2419,6 +2419,7 @@ export function createRenderer3D(canvas) {
   }
 
   async function decorate(state) {
+    state.blockers = [];
     loadQuaterniusSpider(state);
     const names = ['log'];
     const loaded = await Promise.all(names.map((n) => getModel(n)));
@@ -2523,6 +2524,15 @@ export function createRenderer3D(canvas) {
       const holder = buildStump(0.5 + rand() * 0.55, 0.3 + rand() * 0.26);
       settle(holder, state, wx, wz, rand() * 6.28, 0.3);
       world.add(holder);
+      // 树桩是看得见的实心物件：登记成阻挡，别让蜘蛛穿过木头
+      {
+        const bb = new THREE.Box3().setFromObject(holder);
+        (state.blockers || (state.blockers = [])).push({
+          x: wx,
+          z: wz,
+          r: Math.max(10, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.5 * S)
+        });
+      }
     }
     for (let i = 0; i < 8; i++) placeMushroom(140 + rand() * (W - 280), 140 + rand() * (H - 280), 0.38 + rand() * 0.17);
     for (let i = 0; i < 9; i++) placeBush(140 + rand() * (W - 280), 140 + rand() * (H - 280), 0.8 + rand() * 0.45);

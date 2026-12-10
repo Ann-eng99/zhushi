@@ -656,6 +656,8 @@ function resolveSolid(state, o, pad = 12, climbRocks = false) {
     }
   };
   // 石头不再挡路：它现在是地形的一部分，由 s.h 的抬升模拟「走上去」
+  // 树桩这类看得见的实心物件：挡住
+  for (const b of state.blockers || []) push(b.x, b.z, b.r + pad);
   // 山头裸岩不再挡路：它们和石头一样交给 s.h 的地形抬升
   const cv = state.scene.cave;
   if (cv) {
