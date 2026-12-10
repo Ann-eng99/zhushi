@@ -364,9 +364,9 @@ export function createRun(seed = Date.now()) {
   spawnPrey(state, 4, false, false);
   spawnPredator(state, scene.predator);
   // 光点：位置定好后再按地形算高度；颜色/大小/价值按稀有度分级
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 700; i++) {
     const a = rand() * Math.PI * 2;
-    const rad = 420 + rand() * 2000;
+    const rad = 200 + rand() * 3000;
     const ox = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
     const oz = clamp(H / 2 + Math.sin(a) * rad, 120, H - 120);
     orbs.push(makeOrb(rand, ox, oz, Math.max(0, groundH(state, ox, oz))));
@@ -1096,7 +1096,7 @@ export function update(state, dt, input) {
       o.t -= dt;
       if (o.t <= 0) {
         const a = state.rand() * Math.PI * 2;
-        const rad = 420 + state.rand() * 2000;
+        const rad = 200 + state.rand() * 3000;
         const nx = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
         const nz = clamp(H / 2 + Math.sin(a) * rad, 120, H - 120);
         Object.assign(o, makeOrb(state.rand, nx, nz, Math.max(0, groundH(state, nx, nz))));
@@ -1105,7 +1105,7 @@ export function update(state, dt, input) {
     }
     if (Math.hypot(o.x - s.x, o.z - s.z) < 34 && Math.abs(o.h - s.h) < 80) {
       o.dead = true;
-      o.t = 9;
+      o.t = 6;
       giveBio(state, o.value, o);
       state.fx.push({ type: 'burst', x: o.x, z: o.z, h: o.h, t: 0.35, color: 0xa8f0ff });
     }

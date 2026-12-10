@@ -294,6 +294,10 @@ export function createRenderer3D(canvas) {
   renderer.toneMappingExposure = 1.13;
 
   const scene = new THREE.Scene();
+  const barRight = new THREE.Vector3();
+  const barPos = new THREE.Vector3();
+  const barScl = new THREE.Vector3();
+  const barMtx = new THREE.Matrix4();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 560);
 
   /* ---------- 植物摇摆：整株绕根部轻微晃，别让花像插在棍子上 ---------- */
@@ -1315,14 +1319,7 @@ export function createRenderer3D(canvas) {
       if (clip) mixer.clipAction(clip).play();
       g.userData.mixer = mixer;
       g.userData.spin = p.type === 'fly' || p.type === 'moth' ? 0 : 0;
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.15, 0.21, 20),
-        new THREE.MeshBasicMaterial({ color: 0x9df7c0, transparent: true, opacity: 0.26, side: THREE.DoubleSide })
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = -0.05;
-      g.add(ring);
-      g.userData.ring = ring;
+      // 猎物脚下不再画可食光圈：只保留血条
       return;
     }
     const m = mat(parseInt(p.def.color.slice(1), 16), { roughness: 0.7 });
@@ -1354,11 +1351,6 @@ export function createRenderer3D(canvas) {
       b.scale.set(1.15, 0.8, 1);
       g.add(b);
     }
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.22, 22), new THREE.MeshBasicMaterial({ color: 0x9df7c0, transparent: true, opacity: 0.32, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = -0.05;
-    g.add(ring);
-    g.userData.ring = ring;
   }
 
   /* 螳螂：细长身体 + 三角头 + 两把镰刀前肢，比青蛙更贴「天敌」 */
@@ -3275,6 +3267,31 @@ export function createRenderer3D(canvas) {
     world.userData.prey = [];
     world.userData.pred = [];
     world.userData.webs = [];
+    // 生物血条：两段式贴片，始终朝向相机；只有受伤才显示
+    {
+      const BAR_CAP = 160;
+      const bgGeo = new THREE.PlaneGeometry(1, 0.12);
+      const fillGeo = new THREE.PlaneGeometry(1, 0.07);
+      fillGeo.translate(0.5, 0, 0);
+      const bg = new THREE.InstancedMesh(
+        bgGeo,
+        new THREE.MeshBasicMaterial({ color: 0x0a0c0a, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+        BAR_CAP
+      );
+      const fill = new THREE.InstancedMesh(
+        fillGeo,
+        new THREE.MeshBasicMaterial({ color: 0x8cf0a4, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+        BAR_CAP
+      );
+      bg.frustumCulled = fill.frustumCulled = false;
+      bg.renderOrder = 996;
+      fill.renderOrder = 997;
+      bg.count = 0;
+      fill.count = 0;
+      world.add(bg);
+      world.add(fill);
+      world.userData.hpBars = { bg, fill, cap: BAR_CAP };
+    }
   }
 
   let camZoom = 1;
@@ -3510,6 +3527,38 @@ export function createRenderer3D(canvas) {
       if (g.userData.mixer && near) g.userData.mixer.update(dt);
       if (g.userData.wings) for (const w of g.userData.wings) w.mesh.rotation.z = Math.sin(t * 19 + w.side) * 0.6;
       if (g.userData.ring) g.userData.ring.material.color.set(p.edible ? 0x9df7c0 : 0xff6b6b);
+    }
+
+    // 血条：面向相机，受伤才显示，1200px 外不画
+    {
+      const hb = world.userData.hpBars;
+      if (hb) {
+        const q = camera.quaternion;
+        const right = barRight.set(1, 0, 0).applyQuaternion(q);
+        let n = 0;
+        for (const p of state.prey) {
+          if (p.dead || n >= hb.cap) continue;
+          const max = p.def.hp || 1;
+          const ratio = Math.max(0, Math.min(1, p.hp / max));
+          if (ratio >= 0.999) continue;
+          if (Math.hypot(p.x - state.spider.x, p.z - state.spider.z) > 1200) continue;
+          const y = toY(p.h) + 0.62;
+          barPos.set(toX(p.x), y, toZ(p.z));
+          barScl.set(0.8, 0.8, 1);
+          barMtx.compose(barPos, q, barScl);
+          hb.bg.setMatrixAt(n, barMtx);
+          const off = 0.37 * (1 - ratio);
+          barPos.set(toX(p.x) - right.x * off, y - right.y * off, toZ(p.z) - right.z * off);
+          barScl.set(0.74 * ratio, 0.8, 1);
+          barMtx.compose(barPos, q, barScl);
+          hb.fill.setMatrixAt(n, barMtx);
+          n++;
+        }
+        hb.bg.count = n;
+        hb.fill.count = n;
+        hb.bg.instanceMatrix.needsUpdate = true;
+        hb.fill.instanceMatrix.needsUpdate = true;
+      }
     }
 
     const dm = world.userData.pred;
