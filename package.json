@@ -1,0 +1,10 @@
+{
+  "name": "zhushi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "蛛噬 —— 吞噬升级的摸鱼小游戏",
+  "scripts": {
+    "start": "node serve.mjs"
+  }
+}
