@@ -1,4 +1,4 @@
-﻿// 《蛛噬 3D》模拟：地形高度场 + 可攀爬面（花茎 / 竖直墙面）
+// 《蛛噬 3D》模拟：地形高度场 + 可攀爬面（花茎 / 竖直墙面）
 import { FORMS, PREY, PREDATORS, THREAT, MUTATIONS, ENV_MODS, RARITY_WEIGHT } from './data.js';
 import { SCENE } from './terrains3d.js';
 
@@ -898,7 +898,11 @@ export function update(state, dt, input) {
         }
       }
     }
-    s.blockT = target ? (s.blockT || 0) + dt : 0;
+    // 只有真的被挡住（这一帧几乎没位移）才累计吸附时间：
+    // 从旁边跑过花茎/石头不会被粘住往上爬
+    const moved = Math.hypot(s.x - (s.prevX ?? s.x), s.z - (s.prevZ ?? s.z));
+    if (target && moved < 3) s.blockT = (s.blockT || 0) + dt;
+    else s.blockT = 0;
     if (target && s.blockT > 0.22) {
       if (kind === 'plant') attachPlant(state, target);
       else attachRock(state, target);
@@ -950,22 +954,23 @@ export function update(state, dt, input) {
   } else if (s.surf && s.surf.kind === 'rock') {
     const rock = s.surf.rock;
     const climbSpd = 120;
-    const surfaceR = rock.r * 0.55 + 6;
     const baseH = Math.max(0, groundH(state, rock.x, rock.z));
     // topPx 是视觉高度（离地），石顶的世界高度 = 地面 + 高度
     const topPx = baseH + Math.max(50, (rock.h || 90) * 0.55);
+    const wantR = rock.r * 0.55 + 6;
+    // 吸附时从当前距离平滑贴近石面，不要一帧跳到表面
+    if (s.surf.r === undefined) s.surf.r = Math.hypot(s.x - rock.x, s.z - rock.z);
+    s.surf.r += (wantR - s.surf.r) * Math.min(1, dt * 6);
     if (input.up) s.h = Math.min(topPx, s.h + climbSpd * dt);
     if (input.down) s.h = Math.max(baseH, s.h - climbSpd * dt);
     if (input.left) s.surf.ang -= 1.5 * dt;
     if (input.right) s.surf.ang += 1.5 * dt;
-    s.x = rock.x + Math.cos(s.surf.ang) * surfaceR;
-    s.z = rock.z + Math.sin(s.surf.ang) * surfaceR;
+    s.x = rock.x + Math.cos(s.surf.ang) * s.surf.r;
+    s.z = rock.z + Math.sin(s.surf.ang) * s.surf.r;
     s.angle = s.surf.ang + Math.PI / 2;
     s.normal = { x: Math.cos(s.surf.ang), y: 0, z: Math.sin(s.surf.ang) };
-    // 爬到顶再往上：翻到石顶上站着
+    // 爬到顶再往上：直接站上石顶，不再向内瞬移一段
     if (s.h >= topPx - 2 && input.up) {
-      s.x -= Math.cos(s.surf.ang) * surfaceR * 0.55;
-      s.z -= Math.sin(s.surf.ang) * surfaceR * 0.55;
       s.surf = null;
       s.onRock = rock;
       s.climbCd = 0.6;
@@ -1469,4 +1474,7 @@ export function update(state, dt, input) {
     state.extracted = true;
     state.phase = 'egg';
   }
+  // 记录这一帧的位移，下一帧判断自己是不是「被挡住」了
+  s.prevX = s.x;
+  s.prevZ = s.z;
 }
