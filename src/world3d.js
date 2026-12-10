@@ -1046,31 +1046,8 @@ export function update(state, dt, input) {
     }
     s.normal = groundNormal(state, s.x, s.z);
 
-    // 体积碰撞：花茎是实心圆柱，撞上去会被挡住，推得够狠就爬上去
-    const bodyR = 14 + (st.size - 1) * 4;
-    for (const plant of state.plants) {
-      if (s.h > Math.max(0, groundH(state, plant.x, plant.z)) + plant.h) continue;
-      const dx = s.x - plant.x;
-      const dz = s.z - plant.z;
-      const d = Math.hypot(dx, dz) || 0.001;
-      const minD = plant.r + bodyR;
-      if (d < minD) {
-        s.x = plant.x + (dx / d) * minD;
-        s.z = plant.z + (dz / d) * minD;
-        // 沿切线滑走，而不是把速度乘 0.2 吃掉。
-        // 旧写法撞上花茎会「粘住」：你顶着圆柱走，速度每帧被砍到 20%，
-        // 手感上就是「按键失灵」。现在把速度投影到切向，贴着滑过去。
-        const px = dx / d;
-        const pz = dz / d;
-        const vn = s.vx * px + s.vz * pz;
-        if (vn < 0) {
-          s.vx -= vn * px;
-          s.vz -= vn * pz;
-        }
-        s.vx *= 0.94;
-        s.vz *= 0.94;
-      }
-    }
+    // 花茎不再做体积碰撞：细圆柱会把走位卡出「撞到看不见的东西」的手感。
+    // 现在植物只是装饰，穿过即可。
     // 边界墙已经不渲染了（地图边缘靠雾收），这里不能继续挡：
     // 否则地图右侧会有一条看不见的墙，玩家走过去会被凭空拦住。
     // 上墙（attachWall）随之成为死代码，保留函数但不再触发。
