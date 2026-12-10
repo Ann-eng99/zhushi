@@ -784,7 +784,8 @@ export function createRenderer3D(canvas) {
     const grp = new THREE.Group();
     // 每株植物大小随机浮动，避免整齐划一
     const hv = Math.abs(Math.sin(p.x * 0.37 + p.z * 0.11)) * 0.9 + 0.55;
-    const h = Math.min(p.h / S, 2.1) * hv;
+    const isTwig = opts.variant === 'twig' || p.type === 'twig';
+    const h = Math.min(p.h / S, isTwig ? 1.3 : 1.7) * hv;
     const r = p.r / S * 0.55 * (0.8 + hv * 0.4);
     const base = groundH(current, p.x, p.z) / S;
     grp.position.set(toX(p.x), base - 0.12, toZ(p.z));
@@ -1556,7 +1557,7 @@ export function createRenderer3D(canvas) {
         x: 70 + rand() * (W - 180),
         z: 70 + rand() * (H - 140),
         spread: 42 + rand() * 96,
-        tall: rand() < 0.16 ? 1.25 + rand() * 0.75 : 0,
+        tall: rand() < 0.16 ? 1.1 + rand() * 0.45 : 0,
         hue: 0.238 + rand() * 0.062,
         sat: 0.52 + rand() * 0.26,
         lit: 0.145 + rand() * 0.1
@@ -1602,8 +1603,8 @@ export function createRenderer3D(canvas) {
       const rotY = rand() * 6.28;
       const tx = (rand() - 0.5) * 0.8;
       const tz = (rand() - 0.5) * 0.8;
-      const s = 0.42 + rand() * 0.75;
-      const sy = tall ? tall * (0.8 + rand() * 0.6) : 0.22 + rand() * 0.6;
+      const s = 0.42 + rand() * 0.55;
+      const sy = tall ? Math.min(2.0, tall * (0.8 + rand() * 0.6)) : 0.22 + rand() * 0.6;
       blades.push({ i, x: toX(wx), z: toZ(wz), y: h, rotY, tx, tz, s, sy });
       pos.set(toX(wx), h - 0.03, toZ(wz));
       q.setFromEuler(new THREE.Euler(tx, rotY, tz, 'YXZ'));
