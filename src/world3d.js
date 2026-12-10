@@ -1,5 +1,5 @@
 ﻿// 《蛛噬 3D》模拟：地形高度场 + 可攀爬面（花茎 / 竖直墙面）
-import { FORMS, PREY, PREDATORS, THREAT, MUTATIONS, ENV_MODS, RARITY_WEIGHT } from './data.js';
+import { FORMS, PREY, PREDATORS, THREAT, MUTATIONS, ENV_MODS, RARITY_WEIGHT, FORM_BUFFS } from './data.js';
 import { SCENE } from './terrains3d.js';
 
 export const W = SCENE.width;
@@ -145,7 +145,9 @@ export function groundNormal(state, x, z) {
 export function computeStats(formId, mutations) {
   const f = FORMS[formId];
   const s = { ...f.stats, passive: f.passive || null, passiveText: f.passiveText || '', extraLastStand: 0, biomassMul: 1, webRadius: 1, webCdMul: 1, preyMul: 1 };
-  for (const m of mutations) {
+  const buff = FORM_BUFFS[formId];
+  const list = buff ? [buff, ...mutations] : mutations;
+  for (const m of list) {
     for (const [k, v] of Object.entries(m.mods)) {
       if (k === 'webMax' || k === 'extraLastStand') s[k] = (s[k] || 0) + v;
       else if (k === 'biomass') s.biomassMul *= 1 + v;
@@ -362,7 +364,7 @@ export function createRun(seed = Date.now()) {
   spawnPrey(state, 4, false, false);
   spawnPredator(state, scene.predator);
   // 光点：位置定好后再按地形算高度；颜色/大小/价值按稀有度分级
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 140; i++) {
     const a = rand() * Math.PI * 2;
     const rad = 260 + rand() * 1000;
     const ox = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
@@ -1034,7 +1036,7 @@ export function update(state, dt, input) {
       let diff = target - s.angle;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       // 转向更柔和：限速降低，且用缓动逼近
-      const maxTurn = 5.2 * dt;
+      const maxTurn = 9.5 * dt;
       s.angle += Math.max(-maxTurn, Math.min(maxTurn, diff * Math.min(1, dt * 10)));
     }
     let spdMul = 1;
@@ -1063,8 +1065,10 @@ export function update(state, dt, input) {
       s.vx = s.dashVX * 0.3;
       s.vz = s.dashVZ * 0.3;
     } else {
-      s.vx += (nx * base - s.vx) * Math.min(1, dt * 6);
-      s.vz += (nz * base - s.vz) * Math.min(1, dt * 6);
+      // 加速响应调高：原来 dt*6 的时间常数约 0.17 秒，转弯时会带着旧方向的
+      // 速度滑出去一段，手感上就是「朝左右滑」。现在 0.06 秒内基本咬住输入方向。
+      s.vx += (nx * base - s.vx) * Math.min(1, dt * 16);
+      s.vz += (nz * base - s.vz) * Math.min(1, dt * 16);
       s.x += s.vx * dt;
       s.z += s.vz * dt;
     }
@@ -1502,11 +1506,12 @@ export function update(state, dt, input) {
   }
 
   const f = FORMS[state.formId];
-  if (state.stage < 3) {
+  // 两次进化就够：T1 → T2 → T3；到 T3 直接攒卵囊，不再抽突变
+  if (state.stage < 2) {
     if (state.biomass >= f.bioNeeded) {
       state.biomass = f.bioNeeded;
       state.phase = 'evolve';
-      state.pendingEvolve = state.stage === 0 ? 'form' : state.stage === 1 ? 'variant' : 'trait';
+      state.pendingEvolve = state.stage === 0 ? 'form' : 'variant';
     }
   } else if (state.biomass >= (f.matureAt || 140)) {
     state.biomass = f.matureAt || 140;

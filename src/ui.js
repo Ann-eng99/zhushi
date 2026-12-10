@@ -1,5 +1,5 @@
 // 界面层：菜单 / 进化 / 结算 / 图鉴 / HUD
-import { FORMS, TERRAINS, MUTATIONS, RARITY } from './data.js';
+import { FORMS, TERRAINS, MUTATIONS, RARITY, FORM_BUFFS } from './data.js';
 
 const KEY = 'zhushi-meta-v1';
 const $ = (sel) => document.querySelector(sel);
@@ -100,7 +100,8 @@ export function updateHUD(state) {
   $('#hud-form').textContent = f.name;
   $('#hud-tier').textContent = 'T' + f.tier;
   const passive = state.stats.passiveText ? '◆' + state.stats.passiveText.split('：')[0] : '';
-  $('#hud-muts').textContent = [passive, ...state.mutations.map((m) => m.name)].filter(Boolean).join(' · ');
+  const buff = FORM_BUFFS[state.formId];
+  $('#hud-muts').textContent = [passive, buff ? '＋' + buff.name : ''].filter(Boolean).join(' · ');
   const hpP = Math.max(0, s.hp / s.maxHp);
   $('#hud-hp').style.width = (hpP * 100).toFixed(1) + '%';
   $('#hud-hp-t').textContent = Math.max(0, Math.round(s.hp)) + ' / ' + Math.round(s.maxHp);

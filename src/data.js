@@ -269,3 +269,17 @@ export const ENV_MODS = [
 ];
 
 export const RARITY_WEIGHT = { normal: 60, rare: 28, mutant: 8, atavism: 4 };
+
+// 每个形态一个固定加成：形态本身决定玩法，不再靠三选一抽突变
+export const FORM_BUFFS = {
+  hatchling: { name: '轻装', desc: '移速 +10%', mods: { speed: 0.1 } },
+  orbweaver: { name: '网感', desc: '网强度 +20%', mods: { webStrength: 0.2 } },
+  wolf: { name: '追猎', desc: '移速 +10%，攻击 +8%', mods: { speed: 0.1, attack: 0.08 } },
+  jumper: { name: '弹跳', desc: '突袭距离 +20%', mods: { dash: 0.2 } },
+  nephila: { name: '金网', desc: '吞噬收益 +18%', mods: { devour: 0.18 } },
+  funnel: { name: '广网', desc: '网半径 +20%', mods: { webRadius: 0.2 } },
+  tarantula: { name: '厚甲', desc: '生命 +18%', mods: { hp: 0.18 } },
+  pisaurid: { name: '疾行', desc: '移速 +12%', mods: { speed: 0.12 } },
+  crab: { name: '伏击', desc: '攻击 +16%', mods: { attack: 0.16 } },
+  antmimic: { name: '拟态', desc: '潜行 +0.1，移速 +5%', mods: { stealth: 0.1, speed: 0.05 } }
+};

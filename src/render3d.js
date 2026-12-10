@@ -1,4 +1,4 @@
-﻿// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
+// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { FBXLoader } from '../vendor/addons/FBXLoader.js';
@@ -97,6 +97,8 @@ const hawkTex = (() => {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 })();
+
+const orbTmpColor = new THREE.Color();
 
 const softDiscTex = (() => {
   const s = 128;
@@ -3101,44 +3103,30 @@ export function createRenderer3D(canvas) {
     }
     const flora = location.search.includes('noflora') ? new THREE.Group() : buildFlora(state);
     world.add(flora);
-    // 地面光点：细颗粒，白/蓝/黄/紫/橙，颜色和大小都按层级来
+    // 地面光点：一个 Points 云，140 颗细颗粒；颜色/大小按层级走，单次绘制
     {
-      const orbMeshes = [];
-      const coreGeo = new THREE.SphereGeometry(0.6, 8, 6);
-      const haloGeo = new THREE.PlaneGeometry(1, 1);
-      const coreMats = new Map();
-      const haloMats = new Map();
-      for (const o of state.orbs || []) {
-        const col = o.color ?? 0xbfefff;
-        const sz = o.size ?? 0.7;
-        const g = new THREE.Group();
-        if (!coreMats.has(col)) coreMats.set(col, new THREE.MeshBasicMaterial({ color: col }));
-        const core = new THREE.Mesh(coreGeo, coreMats.get(col));
-        core.scale.setScalar(0.1 * sz);
-        core.position.y = 0.06;
-        if (!haloMats.has(col)) {
-          haloMats.set(
-            col,
-            new THREE.MeshBasicMaterial({
-              map: softDiscTex,
-              color: col,
-              transparent: true,
-              opacity: 0.32,
-              depthWrite: false,
-              blending: THREE.AdditiveBlending
-            })
-          );
-        }
-        const halo = new THREE.Mesh(haloGeo, haloMats.get(col));
-        halo.rotation.x = -Math.PI / 2;
-        halo.scale.setScalar(0.42 * sz);
-        halo.renderOrder = 2;
-        g.add(core, halo);
-        g.position.set(toX(o.x), toY(o.h), toZ(o.z));
-        world.add(g);
-        orbMeshes.push(g);
-      }
-      world.userData.orbs = orbMeshes;
+      const n = Math.max(1, (state.orbs || []).length);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(n), 1));
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uMap: { value: softDiscTex } },
+        vertexShader:
+          'attribute float aSize; attribute vec3 aColor; varying vec3 vColor;' +
+          'void main(){ vColor = aColor; vec4 mv = modelViewMatrix * vec4(position, 1.0);' +
+          'gl_PointSize = aSize * (220.0 / max(1.0, -mv.z)); gl_Position = projectionMatrix * mv; }',
+        fragmentShader:
+          'uniform sampler2D uMap; varying vec3 vColor;' +
+          'void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vColor, t.a * 0.95); }',
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const points = new THREE.Points(geo, mat);
+      points.frustumCulled = false;
+      world.add(points);
+      world.userData.orbPoints = points;
     }
     // 地形细节：山头裸岩 + 坡脚碎石
     const detail = location.search.includes('noflora') ? null : buildTerrainDetail(state);
@@ -3439,18 +3427,28 @@ export function createRenderer3D(canvas) {
       leg.footBall.position.copy(foot);
     }
 
-    // 光点：上下浮动 + 自转；被吸收后隐藏
+    // 光点：Points 云，逐颗更新位置/颜色/大小；被吸收的移到画面外
     {
-      const orbMeshes = world.userData.orbs;
-      if (orbMeshes && state.orbs) {
-        for (let i = 0; i < orbMeshes.length && i < state.orbs.length; i++) {
+      const pts = world.userData.orbPoints;
+      if (pts && state.orbs) {
+        const pos = pts.geometry.getAttribute('position');
+        const col = pts.geometry.getAttribute('aColor');
+        const sz = pts.geometry.getAttribute('aSize');
+        for (let i = 0; i < state.orbs.length && i < pos.count; i++) {
           const o = state.orbs[i];
-          const g = orbMeshes[i];
-          g.visible = !o.dead;
-          if (o.dead) continue;
-          g.position.set(toX(o.x), toY(o.h) + 0.55 + Math.sin(t * 2.2 + o.bob) * 0.09, toZ(o.z));
-          g.rotation.y = t * 1.5;
+          if (o.dead) {
+            pos.setXYZ(i, 0, -9999, 0);
+            sz.setX(i, 0);
+            continue;
+          }
+          pos.setXYZ(i, toX(o.x), toY(o.h) + 0.32 + Math.sin(t * 2.2 + o.bob) * 0.07, toZ(o.z));
+          const c = orbTmpColor.setHex(o.color ?? 0xbfefff);
+          col.setXYZ(i, c.r, c.g, c.b);
+          sz.setX(i, 0.5 * (o.size ?? 0.7));
         }
+        pos.needsUpdate = true;
+        col.needsUpdate = true;
+        sz.needsUpdate = true;
       }
     }
 
@@ -3519,7 +3517,7 @@ export function createRenderer3D(canvas) {
       const targetYaw = Math.atan2(-Math.cos(fa), -Math.sin(fa));
       let dY = targetYaw - camYaw;
       dY = Math.atan2(Math.sin(dY), Math.cos(dY));
-      camYaw += dY * Math.min(1, dt * 2.6);
+      camYaw += dY * Math.min(1, dt * 6);
       camPitch += (0.65 - camPitch) * Math.min(1, dt * 3);
     }
 
