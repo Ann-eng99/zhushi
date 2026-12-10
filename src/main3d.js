@@ -72,6 +72,7 @@ function openEvolve() {
   input.strike = false;
   input.web = false;
   input.devour = false;
+  input.formSkill = false;
   if (state.pendingEvolve === 'form' || state.pendingEvolve === 'variant') {
     const opts = formOptions(state);
     ui.showFormPick(
@@ -142,10 +143,9 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.repeat) return;
   if (!state) return;
-  if (e.code === 'Space' && state.phase === 'playing' && !paused) input.strike = true;
-  if (e.code === 'KeyK' && state.phase === 'playing' && !paused) input.devour = true;
+  if (e.code === 'KeyF' && state.phase === 'playing' && !paused) input.devour = true;
+  if (e.code === 'KeyR' && state.phase === 'playing' && !paused) input.formSkill = true;
   if (e.code === 'KeyC' && state.phase === 'playing' && !paused) input.jump = true;
-  if (e.code === 'KeyF' && state.phase === 'playing' && !paused) input.web = true;
   if (e.code === 'KeyQ' && state.phase === 'playing' && !paused) extract();
   if (e.code === 'KeyB' && MULTI) toggleShop();
   if (e.code === 'KeyP') {
@@ -330,6 +330,7 @@ function step(now) {
       input.web = false;
       input.jump = false;
       input.devour = false;
+      input.formSkill = false;
     }
 
     // 音效：按状态变化触发，和渲染解耦

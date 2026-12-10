@@ -523,7 +523,8 @@ export function tryStrike(state) {
   const high = climbH(state, s) > 50;
   const ambush = st.passive === 'ambush' && s.stealthT > 1.1;
   const dmg = (st.attack + (state.bonusAtk || 0)) * (ambush ? 3 : 1) * (high ? 1.3 : 1);
-  const preyDmg = (st.attack + (state.bonusAtk || 0)) * (ambush ? 3 : 1) * (high ? 1.6 : 1);
+  const burstAtk = state.burstT > 0 ? 1.25 : 1;
+  const preyDmg = (st.attack + (state.bonusAtk || 0)) * (ambush ? 3 : 1) * (high ? 1.6 : 1) * burstAtk;
   if (ambush) s.stealthT = 0;
   state.fx.push({ type: 'slash', x: cx, z: cz, h: s.h, r: rr, t: 0.2 });
 
@@ -1039,7 +1040,8 @@ export function update(state, dt, input) {
     if (s.landLock > 0) spdMul *= 0.45;
     if (s.stealth) spdMul *= 0.32;
     const hungerMul = state.hunger < 22 ? 0.72 : state.hunger < 45 ? 0.88 : state.hunger > 82 ? 1.06 : 1;
-  const base = st.speed * state.mods.speedMul * spdMul * (1 - 0.045 * s.legsLost) * hungerMul;
+  const burstMul = state.burstT > 0 ? 1.25 : 1;
+  const base = st.speed * state.mods.speedMul * spdMul * (1 - 0.045 * s.legsLost) * hungerMul * burstMul;
 
     if (s.dashT > 0) {
       s.dashT -= dt;
@@ -1146,6 +1148,21 @@ export function update(state, dt, input) {
   }
 
   if (input.strike || input.devour) tryStrike(state);
+  // R：形态技能，固定键——结网系布网，游猎系短时爆发
+  s.skillCd = Math.max(0, (s.skillCd || 0) - dt);
+  state.burstT = Math.max(0, (state.burstT || 0) - dt);
+  state.burstCd = Math.max(0, (state.burstCd || 0) - dt);
+  if (input.formSkill && s.skillCd <= 0) {
+    s.skillCd = 0.8;
+    if (FORMS[state.formId].family === 'web') {
+      tryWeb(state);
+    } else if ((state.burstCd || 0) <= 0) {
+      state.burstT = 4;
+      state.burstCd = 12;
+      text(state, '爆发！', s.x, s.z, s.h + 30, '#ffd27a');
+      state.fx.push({ type: 'burst', x: s.x, z: s.z, h: s.h, t: 0.4 });
+    }
+  }
   if (input.web) tryWeb(state);
   // 网
   for (const w of state.webs) {
