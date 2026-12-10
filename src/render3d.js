@@ -2110,35 +2110,6 @@ export function createRenderer3D(canvas) {
       }
     }
 
-    // 裸土 / 苔藓斑块：软边贴片，边缘化进草地
-    const patchGeo = new THREE.PlaneGeometry(1, 1);
-    const patchSpecs = [
-      { n: 110, color: 0x5f4d36, r: [0.5, 1.2], opacity: 0.12 },
-      { n: 90, color: 0x2f4a2a, r: [0.55, 1.35], opacity: 0.1 },
-      { n: 60, color: 0x8d7c52, r: [0.35, 0.8], opacity: 0.08 }
-    ];
-    for (const spec of patchSpecs) {
-      const pm = new THREE.MeshBasicMaterial({
-        color: spec.color,
-        map: softDiscTex,
-        transparent: true,
-        opacity: spec.opacity,
-        depthWrite: false
-      });
-      for (let i = 0; i < spec.n; i++) {
-        const wx = 80 + rand() * (W - 200);
-        const wz = 80 + rand() * (H - 160);
-        const h = groundH(state, wx, wz) / S;
-        const rr = spec.r[0] + rand() * (spec.r[1] - spec.r[0]);
-        const patch = new THREE.Mesh(patchGeo, pm);
-        patch.quaternion.copy(lieFlat(state, wx, wz, rand()));
-        patch.position.set(toX(wx), h + 0.008, toZ(wz));
-        patch.scale.set(rr * 2, rr * 2 * (0.55 + rand() * 0.8), 1);
-        patch.renderOrder = 1;
-        grp.add(patch);
-      }
-    }
-
     // 兽径：巢穴 → 洞穴 / 水潭，一圈压暗的土色软片，当导航线索
     {
       const pts = [];
