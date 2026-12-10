@@ -611,7 +611,7 @@ function resolveSolid(state, o, pad = 12, climbRocks = false) {
       }
     }
   };
-  if (!climbRocks) for (const r of state.rocks) push(r.x, r.z, 0.55 * r.r + pad);
+  if (!climbRocks) for (const r of state.rocks) push(r.x, r.z, (r.visR || r.r * 0.55) * 0.95 + pad);
   // 山头的裸岩露头（渲染层登记进来的）
   for (const r of state.solids || []) push(r.x, r.z, r.r * 0.8 + pad);
   const cv = state.scene.cave;
@@ -624,8 +624,8 @@ function resolveSolid(state, o, pad = 12, climbRocks = false) {
     const ang = Math.atan2(dz, dx);
     // 北门那一小段角度留空，其余是石壁
     const doorGap = Math.abs(Math.atan2(Math.sin(ang + Math.PI / 2), Math.cos(ang + Math.PI / 2))) < 0.4;
-    if (!doorGap && d > 0.76 && d < 1.08) {
-      const target = d > 0.92 ? 1.09 : 0.75;
+    if (!doorGap && d > 0.9 && d < 1.08) {
+      const target = d > 0.92 ? 1.09 : 0.88;
       const k = target / Math.max(0.001, d);
       o.x = cx + dx * k;
       o.z = cz + dz * k;
@@ -874,9 +874,9 @@ export function update(state, dt, input) {
     let kind = 'rock';
     for (const r of state.rocks) {
       const d = Math.hypot(s.x - r.x, s.z - r.z);
-      if (d > r.r * 0.62 + 10) continue;
+      if (d > (r.visR || r.r * 0.62) + 12) continue;
       const dot = (((r.x - s.x) * (s.aimX || 0) + (r.z - s.z) * (s.aimZ || 0)) / (d || 1));
-      if (dot > 0.1 || d < r.r * 0.4) {
+      if (dot > 0.1 || d < (r.visR || r.r * 0.62) * 0.7) {
         target = r;
         break;
       }
@@ -957,7 +957,7 @@ export function update(state, dt, input) {
     const baseH = Math.max(0, groundH(state, rock.x, rock.z));
     // topPx 是视觉高度（离地），石顶的世界高度 = 地面 + 高度
     const topPx = baseH + Math.max(50, (rock.h || 90) * 0.55);
-    const wantR = rock.r * 0.55 + 6;
+    const wantR = (rock.visR || rock.r * 0.55) * 0.92;
     // 吸附时从当前距离平滑贴近石面，不要一帧跳到表面
     if (s.surf.r === undefined) s.surf.r = Math.hypot(s.x - rock.x, s.z - rock.z);
     s.surf.r += (wantR - s.surf.r) * Math.min(1, dt * 6);
@@ -1057,11 +1057,9 @@ export function update(state, dt, input) {
         s.vz *= 0.94;
       }
     }
-    // 墙面：实心，贴着走也行，按过去就上墙
-    if (!s.surf && s.x > wall.x - bodyR - 6 && s.z > wall.zMin && s.z < wall.zMax) {
-      s.x = wall.x - bodyR - 6;
-      if (nx > 0.25 && input.up) attachWall(state);
-    }
+    // 边界墙已经不渲染了（地图边缘靠雾收），这里不能继续挡：
+    // 否则地图右侧会有一条看不见的墙，玩家走过去会被凭空拦住。
+    // 上墙（attachWall）随之成为死代码，保留函数但不再触发。
   }
 
   s.x = clamp(s.x, 24, W - 24);
@@ -1092,7 +1090,7 @@ export function update(state, dt, input) {
   // 站上石顶后保持在顶上，直到真的走出石头范围；不做「推出/抬上去」来回切换
   if (s.onRock) {
     const r = s.onRock;
-    if (Math.hypot(s.x - r.x, s.z - r.z) > 0.62 * r.r + 10 || s.surf) s.onRock = null;
+    if (Math.hypot(s.x - r.x, s.z - r.z) > (r.visR || r.r * 0.62) + 12 || s.surf) s.onRock = null;
     else s.h = Math.max(s.h, r.topPx || 60);
   }
   if (s.climbCd > 0) s.climbCd -= dt;
@@ -1249,10 +1247,7 @@ export function update(state, dt, input) {
     // 墙是一道实心面，猎物也不能穿过去。旧代码只按地图边界挡，
     // 于是虫子会游走到墙背面（x 最多 3126），玩家看得见、直线追不到，
     // 会被一只根本够不着的甲虫钉在墙边耗掉半局——模拟里已经复现过。
-    if (state.wall && p.x > state.wall.x - 40 && p.z > state.wall.zMin - 60 && p.z < state.wall.zMax + 60) {
-      p.x = state.wall.x - 40;
-      p.vx = -Math.abs(p.vx) * 0.6;
-    }
+    // 墙已经不渲染了，猎物也不再被挡在 wall.x 前面，改用地图边界
     if (flying) {
       // 飞行猎物周期性降低高度，给地面蜘蛛可乘之机
       p.dipT = (p.dipT || 0) + dt;
@@ -1375,10 +1370,6 @@ export function update(state, dt, input) {
     if (d.z < 40 || d.z > H - 40) d.vz *= -1;
     d.x = clamp(d.x, 40, W - 40);
     d.z = clamp(d.z, 40, H - 40);
-    if (state.wall && d.x > state.wall.x - 44 && d.z > state.wall.zMin - 60 && d.z < state.wall.zMax + 60) {
-      d.x = state.wall.x - 44;
-      d.vx = -Math.abs(d.vx) * 0.5;
-    }
     if (!d.def.flying) {
       resolveSolid(state, d, 14);
       d.h = groundH(state, d.x, d.z);

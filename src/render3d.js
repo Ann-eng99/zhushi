@@ -542,9 +542,11 @@ export function createRenderer3D(canvas) {
     }
     grp.position.set(toX(r.x), 0, toZ(r.z));
     grp.userData.isRock = true;
-    // 记录石顶高度（px），给「可攀爬」用
+    // 记录石顶高度（px）和实际占地半径：碰撞要按视觉大小来，不能按生成半径，
+    // 山上的石头 sizeK 只有 0.45，按生成半径挡路就会变成一圈空气墙。
     const bb = new THREE.Box3().setFromObject(grp);
     r.topPx = Math.max(12, bb.max.y * S);
+    r.visR = Math.max(16, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.5 * S);
     return grp;
   }
 
@@ -2984,8 +2986,9 @@ export function createRenderer3D(canvas) {
         m.receiveShadow = true;
         m.userData.occlude = true;
         grp.add(m);
-        // 山头上的裸岩也要挡路
-        state.solids.push({ x: wx, z: wz, r: rad * 1.35 * S });
+        // 山头上的裸岩也要挡路：半径按实际包围盒量，别按形状假设
+        const ob = new THREE.Box3().setFromObject(m);
+        state.solids.push({ x: wx, z: wz, r: Math.max(18, Math.max(ob.max.x - ob.min.x, ob.max.z - ob.min.z) * 0.5 * S) });
       }
     }
     return grp;
