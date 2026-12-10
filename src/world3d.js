@@ -1059,28 +1059,38 @@ export function update(state, dt, input) {
   s.x = clamp(s.x, 24, W - 24);
   s.z = clamp(s.z, 24, H - 24);
 
-  // 水潭不能走进去：地形低于水面就慢慢推回岸边，不是瞬移
+  // 水潭：只有真的在水里（低于水面且在潭内）才往岸上推，
+  // 方向用单位向量兜底（在圆心时也有方向），推到地面高于水面的点再停
   if (!s.surf && state.scene.pond) {
+    const p = state.scene.pond;
+    const cx = p.x * W;
+    const cz = p.z * H;
+    const dx = s.x - cx;
+    const dz = s.z - cz;
+    const l0 = Math.hypot(dx, dz);
+    const ux = l0 > 0.001 ? dx / l0 : 1;
+    const uz = l0 > 0.001 ? dz / l0 : 0;
     const gh = groundH(state, s.x, s.z);
-    if (gh < -10) {
-      const p = state.scene.pond;
-      const dx = s.x - p.x * W;
-      const dz = s.z - p.z * H;
-      const l = Math.hypot(dx, dz) || 1;
-      const limit = p.r * 1.05;
-      const tx = p.x * W + (dx / l) * limit;
-      const tz = p.z * H + (dz / l) * limit;
+    if (gh < -8 && l0 < p.r * 1.02) {
+      let tx = cx + ux * p.r;
+      let tz = cz + uz * p.r;
+      for (let i = 0; i < 10; i++) {
+        if (groundH(state, tx, tz) > -6) break;
+        tx += ux * 40;
+        tz += uz * 40;
+      }
       const ddx = tx - s.x;
       const ddz = tz - s.z;
       const dl = Math.hypot(ddx, ddz) || 1;
       const step = Math.min(dl, 420 * dt);
       s.x += (ddx / dl) * step;
       s.z += (ddz / dl) * step;
-      s.h = 0;
+      s.h = Math.max(0, groundH(state, s.x, s.z));
       s.vx *= 0.4;
       s.vz *= 0.4;
     }
   }
+
   // 站上石顶后保持在顶上，直到真的走出石头范围；不做「推出/抬上去」来回切换
   if (s.onRock) {
     const r = s.onRock;
