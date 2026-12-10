@@ -1,4 +1,4 @@
-// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
+﻿// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { FBXLoader } from '../vendor/addons/FBXLoader.js';
@@ -3558,6 +3558,8 @@ const insectBaseSize = {};
       g.rotation.y = Math.atan2(p.vz || 0, p.vx || 0) + Math.PI / 2;
       // 只有镜头附近的猎物才更新骨骼动画，远处的看不到也不该吃 CPU
       const near = Math.hypot(p.x - state.spider.x, p.z - state.spider.z) < 900;
+      // 远处的小虫不画：一只虫子是多个网格，全画会把 draw call 顶到近千
+      g.visible = Math.hypot(p.x - state.spider.x, p.z - state.spider.z) < 1500;
       if (g.userData.mixer && near) g.userData.mixer.update(dt);
       if (g.userData.wings) for (const w of g.userData.wings) w.mesh.rotation.z = Math.sin(t * 19 + w.side) * 0.6;
       if (g.userData.ring) g.userData.ring.material.color.set(p.edible ? 0x9df7c0 : 0xff6b6b);
