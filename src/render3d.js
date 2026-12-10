@@ -1,4 +1,4 @@
-﻿// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
+// 《蛛噬 3D》渲染：自然形态（圆柱茎、球体石块、曲面地形、关节腿蜘蛛）
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { FBXLoader } from '../vendor/addons/FBXLoader.js';
@@ -3101,6 +3101,33 @@ export function createRenderer3D(canvas) {
     }
     const flora = location.search.includes('noflora') ? new THREE.Group() : buildFlora(state);
     world.add(flora);
+    // 地面光点：核心小球 + 地面光晕，靠近就会被吸收
+    {
+      const orbMeshes = [];
+      const coreGeo = new THREE.SphereGeometry(0.16, 10, 8);
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xbdf3ff });
+      const haloMat = new THREE.MeshBasicMaterial({
+        map: softDiscTex,
+        color: 0x7fe4ff,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      for (const o of state.orbs || []) {
+        const g = new THREE.Group();
+        const core = new THREE.Mesh(coreGeo, coreMat);
+        core.position.y = 0.12;
+        const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), haloMat);
+        halo.rotation.x = -Math.PI / 2;
+        halo.renderOrder = 2;
+        g.add(core, halo);
+        g.position.set(toX(o.x), toY(o.h), toZ(o.z));
+        world.add(g);
+        orbMeshes.push(g);
+      }
+      world.userData.orbs = orbMeshes;
+    }
     // 地形细节：山头裸岩 + 坡脚碎石
     const detail = location.search.includes('noflora') ? null : buildTerrainDetail(state);
     if (detail) world.add(detail);
@@ -3398,6 +3425,21 @@ export function createRenderer3D(canvas) {
       placeLimb(leg.lower, knee, foot);
       leg.kneeBall.position.copy(knee);
       leg.footBall.position.copy(foot);
+    }
+
+    // 光点：上下浮动 + 自转；被吸收后隐藏
+    {
+      const orbMeshes = world.userData.orbs;
+      if (orbMeshes && state.orbs) {
+        for (let i = 0; i < orbMeshes.length && i < state.orbs.length; i++) {
+          const o = state.orbs[i];
+          const g = orbMeshes[i];
+          g.visible = !o.dead;
+          if (o.dead) continue;
+          g.position.set(toX(o.x), toY(o.h) + 0.55 + Math.sin(t * 2.2 + o.bob) * 0.09, toZ(o.z));
+          g.rotation.y = t * 1.5;
+        }
+      }
     }
 
     const pm = world.userData.prey;

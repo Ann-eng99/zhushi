@@ -247,23 +247,16 @@ export const RARITY = {
 };
 
 export const MUTATIONS = [
-  { id: 'silk', name: '丝腺肥大', tag: 'web', rarity: 'normal', desc: '网更结实、更黏。移速 -5%。', mods: { webStrength: 0.3, speed: -0.05 } },
-  { id: 'gummy', name: '黏丝症', tag: 'web', rarity: 'rare', desc: '网黏度大幅提升，但网更显眼（易被发现）。', mods: { webStrength: 0.45, stealth: -0.15 } },
-  { id: 'wide', name: '阔网', tag: 'web', rarity: 'normal', desc: '可同时维持 +1 张网。生命 -10%。', mods: { webMax: 1, hp: -0.1 } },
-  { id: 'spigot', name: '多纺器', tag: 'web', rarity: 'rare', desc: '布网冷却 -45%，网更黏 +20%。', mods: { webStrength: 0.2, webCdMul: -0.45 } },
-  { id: 'longleg', name: '长腿', tag: 'hunt', rarity: 'normal', desc: '移速 +15%，生命 -8%。', mods: { speed: 0.15, hp: -0.08 } },
-  { id: 'ocelli', name: '复眼增生', tag: 'hunt', rarity: 'rare', desc: '视野 +25%：雾更薄，更早看见猎物。', mods: { vision: 0.25 } },
-  { id: 'chelicera', name: '螯肢粗壮', tag: 'hunt', rarity: 'normal', desc: '咬合伤害 +25%，移速 -4%。', mods: { attack: 0.25, speed: -0.04 } },
-  { id: 'spring', name: '弹簧腿', tag: 'hunt', rarity: 'rare', desc: '突袭距离 +30%，出手更慢。', mods: { dash: 0.3, strikeCd: 0.1 } },
-  { id: 'plate', name: '厚甲', tag: 'any', rarity: 'normal', desc: '外骨骼加厚，生命 +30%，移速 -10%。', mods: { hp: 0.3, speed: -0.1 } },
-  { id: 'venom', name: '毒腺增生', tag: 'any', rarity: 'normal', desc: '攻击 +20%。', mods: { attack: 0.2 } },
-  { id: 'metab', name: '代谢旺盛', tag: 'any', rarity: 'rare', desc: '吞噬获得生物质 +25%，生命 -12%。', mods: { biomass: 0.25, hp: -0.12 } },
-  { id: 'mimic', name: '拟态', tag: 'any', rarity: 'atavism', desc: '极擅伪装，静止几乎不被发现；移速 -6%、攻击 -10%。', mods: { stealth: 0.3, speed: -0.06, attack: -0.1 } },
-  { id: 'regrow', name: '断肢再生', tag: 'any', rarity: 'atavism', desc: '断腿逃生可以再用一次。', mods: { extraLastStand: 1 } },
-  { id: 'molting', name: '蜕皮', tag: 'any', rarity: 'mutant', desc: '生命 +40%，但被咬时额外受伤。', mods: { hp: 0.4, fragile: 1 } },
-  { id: 'lure', name: '诱饵', tag: 'any', rarity: 'rare', desc: '猎物数量 +25%，但天敌也会被引过来（事件更快）。', mods: { preyMul: 1.25, hazardMul: 1.15 } },
-  { id: 'playdead', name: '拟死', tag: 'any', rarity: 'normal', desc: '静止不动时很难被天敌发现。', mods: { stealth: 0.2 } },
-  { id: 'silkroad', name: '宽丝', tag: 'any', rarity: 'rare', desc: '网半径 +30%，网更易被撕破。', mods: { webRadius: 0.3, webStrength: -0.15 } }
+  { id: 'shield', name: '甲壳硬化', tag: 'any', rarity: 'normal', desc: '受到伤害 -25%。', mods: { shield: 0.25 } },
+  { id: 'swift', name: '疾行', tag: 'any', rarity: 'normal', desc: '移速 +15%。', mods: { speed: 0.15 } },
+  { id: 'devour', name: '强化吞噬', tag: 'any', rarity: 'rare', desc: '吞噬获得的生物质 +30%。', mods: { devour: 0.3 } },
+  { id: 'chelicera', name: '巨螯', tag: 'any', rarity: 'normal', desc: '咬合伤害 +25%，移速 -4%。', mods: { attack: 0.25, speed: -0.04 } },
+  { id: 'plate', name: '厚甲', tag: 'any', rarity: 'normal', desc: '生命 +30%，移速 -8%。', mods: { hp: 0.3, speed: -0.08 } },
+  { id: 'ocelli', name: '锐眼', tag: 'any', rarity: 'rare', desc: '视野 +25%。', mods: { vision: 0.25 } },
+  { id: 'light', name: '轻身', tag: 'any', rarity: 'normal', desc: '移速 +10%，生命 -6%。', mods: { speed: 0.1, hp: -0.06 } },
+  { id: 'glutton', name: '暴食', tag: 'any', rarity: 'rare', desc: '吞噬收益 +20%，生命 -10%。', mods: { devour: 0.2, hp: -0.1 } },
+  { id: 'venom', name: '毒腺', tag: 'any', rarity: 'rare', desc: '攻击 +15%，移速 -3%。', mods: { attack: 0.15, speed: -0.03 } },
+  { id: 'regrow', name: '再生', tag: 'any', rarity: 'atavism', desc: '断腿逃生可以再用一次。', mods: { extraLastStand: 1 } }
 ];
 
 export const ENV_MODS = [

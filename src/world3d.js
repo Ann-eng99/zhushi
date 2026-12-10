@@ -153,6 +153,8 @@ export function computeStats(formId, mutations) {
       else if (k === 'webCdMul') s.webCdMul *= 1 + v;
       else if (k === 'preyMul') s.preyMul *= 1 + v;
       else if (k === 'hazardMul' || k === 'fragile') s[k] = v;
+      else if (k === 'shield') s.shield = Math.min(0.8, (s.shield || 0) + v);
+      else if (k === 'devour') s.devour = (s.devour || 0) + v;
       else s[k] = (s[k] || 0) * (1 + v);
     }
   }
@@ -222,6 +224,9 @@ export function createRun(seed = Date.now()) {
     });
   }
   const wall = { x: W - scene.wallPad, zMin: 150, zMax: H - 150, h: scene.wallHeight };
+
+  // 地面光点：靠近就吸收，是「长大的第二条路」（位置和高度在 state 建好后填）
+  const orbs = [];
 
   const stats = computeStats('hatchling', []);
   const state = {
@@ -333,6 +338,15 @@ export function createRun(seed = Date.now()) {
   spawnPrey(state, 5, true, true);
   spawnPrey(state, 4, false, false);
   spawnPredator(state, scene.predator);
+  // 光点：位置定好后再按地形算高度
+  for (let i = 0; i < 26; i++) {
+    const a = rand() * Math.PI * 2;
+    const rad = 260 + rand() * 1000;
+    const ox = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
+    const oz = clamp(H / 2 + Math.sin(a) * rad, 120, H - 120);
+    orbs.push({ x: ox, z: oz, h: Math.max(0, groundH(state, ox, oz)), value: 1 + rand() * 2, dead: false, t: 0, bob: rand() * 6.28 });
+  }
+  state.orbs = orbs;
   return state;
 }
 
@@ -426,7 +440,7 @@ export function giveBio(state, amount, at) {
   // 等于一个永远触发不了的倍率。3.2 秒约等于「吃到一只后立刻扑向最近的一只」。
   state.comboT = 3.2;
   const comboMul = Math.min(2, 1 + 0.2 * (state.combo - 1));
-  const gain = amount * state.stats.biomassMul * state.mods.biomassMul * comboMul;
+  const gain = amount * state.stats.biomassMul * state.mods.biomassMul * comboMul * (1 + (state.stats.devour || 0));
   state.biomass += gain;
   state.totalBiomass += gain;
   // 吃一口回饱食度：从「9 + 价值×0.9」降到「5 + 价值×0.7」。
@@ -501,10 +515,14 @@ export function tryStrike(state) {
       if (p.def.armor) damageSpider(state, 3, p);
       continue;
     }
-    // 猎物改成「有血」：一口咬不死就要追第二口。
-    // 旧版本是一击必杀，等于攻击力这个属性对猎物完全无效（只有打天敌时有用），
-    // 也让「体型门槛」变成了唯一的战斗变量。现在体型决定「能不能咬」，攻击力决定「几口」。
-    p.hp -= preyDmg;
+    // 伤害按「体型差 × 猎物形态」结算：
+    // 比猎物大一级 → 1.35 倍；同级 → 1 倍；硬壳（armor）再 ×0.8。
+    // 这样「长大」和「挑软的吃」都变成有数字依据的决策，而不是只看能不能吃。
+    const sizeGap = st.size - (p.def.size || 1);
+    const sizeMul = sizeGap >= 1 ? 1.35 : sizeGap === 0 ? 1 : 0.7;
+    const formMul = p.def.armor ? 0.8 : 1;
+    const hitDmg = preyDmg * sizeMul * formMul;
+    p.hp -= hitDmg;
     hitCount++;
     if (p.hp <= 0) {
       p.dead = true;
@@ -512,7 +530,7 @@ export function tryStrike(state) {
       state.fx.push({ type: 'burst', x: p.x, z: p.z, h: p.h, t: 0.4 });
     } else {
       p.hurtT = 0.25;
-      text(state, `${Math.max(1, Math.round(p.hp))}`, p.x, p.z, p.h + 16, '#ffe08a');
+      text(state, `-${Math.round(hitDmg)}`, p.x, p.z, p.h + 16, '#ffe08a');
     }
   }
   for (const d of state.predators) {
@@ -560,7 +578,7 @@ export function tryWeb(state) {
 function damageSpider(state, dmg, from) {
   const s = state.spider;
   if (s.hurtT > 0.3) return;
-  const taken = state.stats.fragile ? dmg * 1.35 : dmg;
+  const taken = dmg * (1 - (state.stats.shield || 0)) * (state.stats.fragile ? 1.35 : 1);
   s.hp -= taken;
   s.hurtT = 0.5;
   s.sinceHurt = 0;
@@ -1096,7 +1114,30 @@ export function update(state, dt, input) {
   if (s.climbCd > 0) s.climbCd -= dt;
   if (!s.surf && !s.onRock) resolveSolid(state, s, 10);
 
-  if (input.strike) tryStrike(state);
+  // 地面光点：靠近 34 内直接吸收，9 秒后在别处重生
+  for (const o of state.orbs || []) {
+    if (o.dead) {
+      o.t -= dt;
+      if (o.t <= 0) {
+        const a = state.rand() * Math.PI * 2;
+        const rad = 260 + state.rand() * 1000;
+        o.x = clamp(W / 2 + Math.cos(a) * rad, 120, W - 120);
+        o.z = clamp(H / 2 + Math.sin(a) * rad, 120, H - 120);
+        o.h = Math.max(0, groundH(state, o.x, o.z));
+        o.value = 1 + state.rand() * 2;
+        o.dead = false;
+      }
+      continue;
+    }
+    if (Math.hypot(o.x - s.x, o.z - s.z) < 34 && Math.abs(o.h - s.h) < 80) {
+      o.dead = true;
+      o.t = 9;
+      giveBio(state, o.value, o);
+      state.fx.push({ type: 'burst', x: o.x, z: o.z, h: o.h, t: 0.35, color: 0xa8f0ff });
+    }
+  }
+
+  if (input.strike || input.devour) tryStrike(state);
   if (input.web) tryWeb(state);
   // 网
   for (const w of state.webs) {
@@ -1162,20 +1203,7 @@ export function update(state, dt, input) {
     // 旧版本是「26 + 体型×4」内直接判定吞掉，不用按键、不看血量——
     // 结果整局只需要走路，空格形同虚设，猎杀这个动作根本不存在。
     // 保留这一口是为了防止「不知道该按空格」的新手卡死，但让它明显劣于突袭。
-    const biteR = 9 + (p.def.size || 1) * 2;
-    if (p.edible && dd < biteR && Math.abs(p.h - s.h) < 26 && s.biteCd <= 0) {
-      s.biteCd = st.strikeCd * 1.6;
-      state.biteSeq = (state.biteSeq || 0) + 1;
-      p.hp -= (st.attack + (state.bonusAtk || 0)) * 0.55;
-      p.hurtT = 0.25;
-      if (p.hp <= 0) {
-        p.dead = true;
-        giveBio(state, p.def.value, p);
-        state.fx.push({ type: 'burst', x: p.x, z: p.z, h: p.h, t: 0.4 });
-        continue;
-      }
-      state.fx.push({ type: 'pop', x: p.x, z: p.z, h: p.h, t: 0.2 });
-    }
+
     // 蚁蛛拟态：在虫群里不被认出来，逃跑距离减半
     // 高处视野：从上面接近时虫子不防天上，警戒距离压到 60%
     const fleeRange = (st.passive === 'mimic' ? def.flee * 0.5 : def.flee) * (climbH(state, s) > 50 ? 0.6 : 1);

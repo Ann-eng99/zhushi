@@ -206,6 +206,20 @@ body.overlay-open #hud { opacity: 0; }
   background: linear-gradient(90deg, #2aa87d, #5fdfa4 60%, #b6ffd6);
   box-shadow: 0 0 14px rgba(120, 240, 180, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
+/* 成长条改成增量刻度：每 10% 一小格，读起来是「一格一格攒」而不是连续百分比 */
+.bar.bio::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0) 0 calc(10% - 2px),
+    rgba(4, 10, 6, 0.85) calc(10% - 2px) 10%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
 .bar.hunger i {
   background: linear-gradient(90deg, #cf9a3a, #eec364 62%, #ffe9a8);
   box-shadow: 0 0 12px rgba(230, 180, 90, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
