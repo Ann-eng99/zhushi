@@ -312,7 +312,7 @@ export function createRenderer3D(canvas) {
   const sun = new THREE.DirectionalLight(0xffdfae, 2.5);
   sun.position.set(13, 7.5, 9);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1536, 1536);
   sun.shadow.radius = 3.5;
   sun.shadow.bias = -0.0007;
   Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 });
@@ -2643,8 +2643,8 @@ export function createRenderer3D(canvas) {
         world.add(holder);
       }
     };
-    treeBand(30, 4.0, 7.0);
-    treeBand(18, 5.0, 9.0);
+    treeBand(28, 3.4, 5.6);
+    treeBand(16, 4.2, 6.8);
 
     // Blender 生成的植物资产（草丛 / 蕨叶 / 小花，带顶点色）：撒在草地上做层次
     if (plantAsset) {
