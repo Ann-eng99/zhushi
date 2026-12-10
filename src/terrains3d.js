@@ -6,7 +6,7 @@ export const SCENE = {
   width: 6400,
   height: 4400,
   prey: ['aphid', 'fly', 'moth', 'beetle', 'ant'],
-  preyCount: 96,
+  preyCount: 84,
   plantCount: 110,
   rockCount: 56,
   wallPad: 160,

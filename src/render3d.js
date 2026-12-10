@@ -426,7 +426,7 @@ export function createRenderer3D(canvas) {
   function buildGround(state) {
     const wU = W / S;
     const hU = H / S;
-    const geo = new THREE.PlaneGeometry(wU * 3.4, hU * 3.4, 520, 360);
+    const geo = new THREE.PlaneGeometry(wU * 3.4, hU * 3.4, 400, 280);
     const pos = geo.attributes.position;
     const colors = [];
     const zoneCols = {};
@@ -1514,10 +1514,10 @@ export function createRenderer3D(canvas) {
     const col = new THREE.Color();
 
     // 草：细长叶片成簇生长，倾斜角度大，远看成片、近看有层次
-    const N = 46000;
+    const N = 26000;
     // 片状叶片：根部宽、尖端收细，带一点侧弯；中脉压暗，叶缘压暗，根深尖亮
     const bladeGeo = (() => {
-      const g = new THREE.PlaneGeometry(0.085, 1, 3, 5);
+      const g = new THREE.PlaneGeometry(0.085, 1, 2, 4);
       g.translate(0, 0.5, 0);
       const p = g.attributes.position;
       const cols = [];
@@ -1536,6 +1536,37 @@ export function createRenderer3D(canvas) {
       g.computeVertexNormals();
       return g;
     })();
+    // 高草：宽叶形的草叶，中段最宽、尖端收针，不再是直棍
+    const tallBladeGeo = (() => {
+      const g = new THREE.PlaneGeometry(0.22, 1, 3, 6);
+      g.translate(0, 0.5, 0);
+      const p = g.attributes.position;
+      const cols = [];
+      const halfW = 0.11;
+      for (let i = 0; i < p.count; i++) {
+        const x0 = p.getX(i);
+        const y = p.getY(i);
+        const shape = 0.34 + 0.92 * Math.sin(Math.PI * Math.min(1, y * 0.85 + 0.06));
+        const taper = 1 - Math.pow(y, 2.2) * 0.55;
+        p.setX(i, x0 * shape * taper * 1.25 + Math.sin(y * 2.0) * 0.02);
+        p.setZ(i, y * y * 0.5 - 0.03 * (1 - y));
+        const mid = 1 - Math.min(1, Math.abs(x0) / halfW) * 0.35;
+        const v = (0.5 + 0.5 * y) * mid;
+        cols.push(v, v, v);
+      }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      g.computeVertexNormals();
+      return g;
+    })();
+    const TALL_CAP = 5200;
+    const tallGrass = new THREE.InstancedMesh(
+      tallBladeGeo,
+      mat(0xffffff, { roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }),
+      TALL_CAP
+    );
+    tallGrass.receiveShadow = true;
+    applyWind(tallGrass.material, 0.9);
+    let tallN = 0;
     const grass = new THREE.InstancedMesh(
       bladeGeo,
       mat(0xffffff, { roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }),
@@ -1557,7 +1588,7 @@ export function createRenderer3D(canvas) {
         x: 70 + rand() * (W - 180),
         z: 70 + rand() * (H - 140),
         spread: 42 + rand() * 96,
-        tall: rand() < 0.16 ? 1.1 + rand() * 0.45 : 0,
+        tall: rand() < 0.1 ? 1.1 + rand() * 0.45 : 0,
         hue: 0.238 + rand() * 0.062,
         sat: 0.52 + rand() * 0.26,
         lit: 0.145 + rand() * 0.1
@@ -1605,6 +1636,23 @@ export function createRenderer3D(canvas) {
       const tz = (rand() - 0.5) * 0.8;
       const s = 0.42 + rand() * 0.55;
       const sy = tall ? Math.min(2.0, tall * (0.8 + rand() * 0.6)) : 0.22 + rand() * 0.6;
+      if (tall > 0 && tallN < TALL_CAP) {
+        // 高草走单独的宽叶几何：叶形 + 更浓的绿，不再是白色直针
+        const s2 = 0.8 + rand() * 0.5;
+        const sy2 = Math.min(1.9, tall * (0.9 + rand() * 0.5));
+        pos.set(toX(wx), h - 0.03, toZ(wz));
+        q.setFromEuler(new THREE.Euler(tx * 0.5, rotY, tz * 0.5, 'YXZ'));
+        scl.set(s2, sy2, s2);
+        mtx.compose(pos, q, scl);
+        tallGrass.setMatrixAt(tallN, mtx);
+        col.setHSL(0.225 + rand() * 0.04, 0.55 + rand() * 0.2, 0.2 + rand() * 0.08);
+        tallGrass.setColorAt(tallN, col);
+        tallN++;
+        scl.set(0, 0, 0);
+        mtx.compose(pos.set(0, 0, 0), q.identity(), scl);
+        grass.setMatrixAt(i, mtx);
+        continue;
+      }
       blades.push({ i, x: toX(wx), z: toZ(wz), y: h, rotY, tx, tz, s, sy });
       pos.set(toX(wx), h - 0.03, toZ(wz));
       q.setFromEuler(new THREE.Euler(tx, rotY, tz, 'YXZ'));
@@ -1622,10 +1670,13 @@ export function createRenderer3D(canvas) {
     grass.userData.blades = blades;
     grass.userData.bent = new Set();
     grp.add(grass);
+    tallGrass.count = tallN;
+    tallGrass.instanceMatrix.needsUpdate = true;
+    grp.add(tallGrass);
 
     // 草丛：成簇的程序化草，替掉 Kenney 的扁片草丛（一个 InstancedMesh，单次绘制）
     {
-      const TUFT = 1000;
+      const TUFT = 700;
       const PER = 6;
       const tuft = new THREE.InstancedMesh(
         bladeGeo,
@@ -1689,7 +1740,7 @@ export function createRenderer3D(canvas) {
       g2.fill();
       const cloverTex = new THREE.CanvasTexture(cv);
       cloverTex.colorSpace = THREE.SRGBColorSpace;
-      const CN = 10000;
+      const CN = 6000;
       const cloverGeo = new THREE.PlaneGeometry(1, 1);
       const clover = new THREE.InstancedMesh(
         cloverGeo,
@@ -1803,7 +1854,7 @@ export function createRenderer3D(canvas) {
     const sandZone = state.scene.sand;
     if (sandZone) {
       // 沙丘改由地形起伏表现，不再放一块块石头
-      const SN2 = 800;
+      const SN2 = 600;
       const dryGrass = new THREE.InstancedMesh(
         bladeGeo,
         mat(0xffffff, { roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }),
@@ -1828,7 +1879,7 @@ export function createRenderer3D(canvas) {
     // 沼泽：水边芦苇丛（用弯曲的草叶，不是尖刺）
     const pond = state.scene.pond;
     if (pond) {
-      const RN = 1600;
+      const RN = 1200;
       const reeds = new THREE.InstancedMesh(bladeGeo, mat(0xffffff, { roughness: 0.9, side: THREE.DoubleSide, vertexColors: true }), RN);
       // 芦苇细长，低角度太阳会把影子拉成一根根黑线，干脆不投影
       reeds.castShadow = false;
